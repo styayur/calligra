@@ -35,7 +35,6 @@ npm run build --prefix apps/web
 
 Authoritative CI entrypoints:
 - `.github/workflows/ci.yml` — Verify
-- `.github/workflows/codeforge-regression.yml` — CodeForge regression
 - `.github/workflows/pages.yml` — Deploy GitHub Pages
 - `.github/workflows/release-all.yml` — Release Windows, Android and Web
 
