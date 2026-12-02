@@ -151,25 +151,25 @@ Licence: **MIT**. Source: https://github.com/ionic-team/ion-android-filesystem.
 Bundled text: `licenses/Ionic-filesystem-MIT.txt` (SHA-256 `de884404585ed20280150b0768082b6004d3548aaa0d6e596d6bfa0538ab331d`).
 Copyright 2025 Ionic. Licence verified against the official repository and resolved Maven POM.
 
-## @capacitor/android · 8.6.0
+## @capacitor/android · 8.6.3
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/@capacitor/android.
 
-Bundled text: `licenses/npm/_capacitor_android/8.6.0/LICENSE` (SHA-256 `9c6ebf3e5ab832ba4d5af38f340978e1fedbfee6e3d23662dfdb8917a9d864dd`).
+Bundled text: `licenses/npm/_capacitor_android/8.6.3/LICENSE` (SHA-256 `9c6ebf3e5ab832ba4d5af38f340978e1fedbfee6e3d23662dfdb8917a9d864dd`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## @capacitor/core · 8.6.0
+## @capacitor/core · 8.6.3
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/@capacitor/core.
 
-Bundled text: `licenses/npm/_capacitor_core/8.6.0/LICENSE` (SHA-256 `9c6ebf3e5ab832ba4d5af38f340978e1fedbfee6e3d23662dfdb8917a9d864dd`).
+Bundled text: `licenses/npm/_capacitor_core/8.6.3/LICENSE` (SHA-256 `9c6ebf3e5ab832ba4d5af38f340978e1fedbfee6e3d23662dfdb8917a9d864dd`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## @capacitor/filesystem · 8.1.5
+## @capacitor/filesystem · 8.1.6
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/@capacitor/filesystem.
 
-Bundled text: `licenses/npm/_capacitor_filesystem/8.1.5/LICENSE` (SHA-256 `de884404585ed20280150b0768082b6004d3548aaa0d6e596d6bfa0538ab331d`).
+Bundled text: `licenses/npm/_capacitor_filesystem/8.1.6/LICENSE` (SHA-256 `de884404585ed20280150b0768082b6004d3548aaa0d6e596d6bfa0538ab331d`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## @capacitor/share · 8.0.3
@@ -214,11 +214,11 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/@radix-ui/react-slot.
 Bundled text: `licenses/npm/_radix-ui_react-slot/1.5.0/LICENSE` (SHA-256 `0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## @types/react · 19.3.0
+## @types/react · 19.3.3
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/@types/react.
 
-Bundled text: `licenses/npm/_types_react/19.3.0/LICENSE` (SHA-256 `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383`).
+Bundled text: `licenses/npm/_types_react/19.3.3/LICENSE` (SHA-256 `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## @types/react-reconciler · 0.34.0
@@ -242,11 +242,11 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/clsx.
 Bundled text: `licenses/npm/clsx/2.1.1/license` (SHA-256 `9a9edad7baae52622bddf3c15b2ef8a33d2c89f2d25408ad13e8a7481c6b0c97`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## csstype · 3.2.3
+## csstype · 3.2.4
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/csstype.
 
-Bundled text: `licenses/npm/csstype/3.2.3/LICENSE` (SHA-256 `11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e`).
+Bundled text: `licenses/npm/csstype/3.2.4/LICENSE` (SHA-256 `11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## fflate · 0.8.3
@@ -270,11 +270,11 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/html-parse-stringify.
 Bundled text: `licenses/npm/html-parse-stringify/4.0.1/LICENSE` (SHA-256 `3eb2802a4d0ea79f80977817451b056571dccd8373c9bf4e9be4b05f86afbf90`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## i18next · 27.2.3
+## i18next · 27.2.10
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/i18next.
 
-Bundled text: `licenses/npm/i18next/27.2.3/LICENSE` (SHA-256 `1cd0a2b02a6cc40ef8ee16310d13eeffdd7b5de4a562fd3ee7c921d8eb54f60a`).
+Bundled text: `licenses/npm/i18next/27.2.10/LICENSE` (SHA-256 `1cd0a2b02a6cc40ef8ee16310d13eeffdd7b5de4a562fd3ee7c921d8eb54f60a`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## its-fine · 2.1.1
@@ -291,18 +291,18 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/@types/react-reconciler.
 Bundled text: `licenses/npm/_types_react-reconciler/0.28.9/LICENSE` (SHA-256 `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## konva · 10.9.1
+## konva · 10.11.0
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/konva.
 
-Bundled text: `licenses/npm/konva/10.9.1/LICENSE` (SHA-256 `7190132c82df30243dc2ba512c9509ea3b629329b4266e9f2c3b5dbd04029613`).
+Bundled text: `licenses/npm/konva/10.11.0/LICENSE` (SHA-256 `7190132c82df30243dc2ba512c9509ea3b629329b4266e9f2c3b5dbd04029613`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## lucide-react · 1.72.0
+## lucide-react · 1.83.0
 
 Licence: **ISC**. Source: https://www.npmjs.com/package/lucide-react.
 
-Bundled text: `licenses/npm/lucide-react/1.72.0/LICENSE` (SHA-256 `b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57`).
+Bundled text: `licenses/npm/lucide-react/1.83.0/LICENSE` (SHA-256 `b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## react · 19.3.1
@@ -347,11 +347,11 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/scheduler.
 Bundled text: `licenses/npm/scheduler/0.28.0/LICENSE` (SHA-256 `da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## tailwind-merge · 2.6.1
+## tailwind-merge · 2.6.2
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/tailwind-merge.
 
-Bundled text: `licenses/npm/tailwind-merge/2.6.1/LICENSE.md` (SHA-256 `d4c70c7ce38cea8778f0aed3fc0bef0a9dbd27f13bd8b6773cbd6d37941971e5`).
+Bundled text: `licenses/npm/tailwind-merge/2.6.2/LICENSE.md` (SHA-256 `d4c70c7ce38cea8778f0aed3fc0bef0a9dbd27f13bd8b6773cbd6d37941971e5`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## tslib · 2.9.1
