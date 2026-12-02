@@ -5,7 +5,7 @@ const {createRequire}=require('node:module');
 const root=path.resolve(__dirname,'..'),web=createRequire(path.join(root,'apps/web/package.json'));
 const rimrafEntry=web.resolve('rimraf'),consumer=createRequire(rimrafEntry);
 const {glob,globSync}=consumer('glob');
-assert.equal(consumer('glob/package.json').version,'14.0.3');
+assert.equal(consumer('glob/package.json').version,'14.0.6');
 const work=path.join(root,'work');fs.mkdirSync(work,{recursive:true});
 const fixture=fs.mkdtempSync(path.join(work,'glob-abort-'));
 for(const file of ['root.txt','keep.md','dir/deep/leaf.txt']){
