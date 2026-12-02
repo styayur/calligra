@@ -4,10 +4,12 @@
   "version": "0.11.0",
   "type": "module",
   "overrides": {
+    "cross-spawn": "7.1.2",
     "postcss-selector-parser": "7.1.6",
     "rimraf": {
       "glob": "14.0.6"
-    }
+    },
+    "tar": "8.0.5"
   },
   "scripts": {
     "dev": "vite",
