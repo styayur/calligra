@@ -22,17 +22,17 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     outputs:
-      android: ${{ steps.signing.outputs.android }}
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
       signed: ${{ github.event_name == 'push' || inputs.release_channel != 'preview' }}
       production: ${{ github.event_name == 'push' || inputs.release_channel == 'production' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Validate tag and application versions
         id: version
         env:
@@ -41,13 +41,15 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           if [[ "$CHANNEL" == acceptance ]]; then
-            [[ "$GITHUB_REF" == refs/heads/* ]]
+            [[ "$GITHUB_REF" == refs/heads/main ]]
+            test "$GITHUB_SHA" = "$(git rev-parse refs/remotes/origin/main)"
             VERSION="$(node -p "require('./release/version.json').version")"
             TAG="v$VERSION"
           else
             [[ "$GITHUB_REF" == refs/tags/* ]] || { echo "Select an existing version tag as the workflow ref."; exit 1; }
             [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-            test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "$TAG")"
+            test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "refs/tags/$TAG")"
+            git merge-base --is-ancestor HEAD refs/remotes/origin/main
             VERSION="${TAG#v}"
           fi
           test -s "release/RELEASE_NOTES_${VERSION}.md"
@@ -56,25 +58,6 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Determine publishable Android signing availability
-        id: signing
-        env:
-          SIGNED: ${{ github.event_name == 'push' || inputs.release_channel != 'preview' }}
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          python - <<'PY'
-          import os
-          provided = [bool(os.environ.get(key)) for key in ['KEYSTORE', 'STORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD']]
-          if any(provided) and not all(provided):
-              raise SystemExit('Incomplete Android signing configuration')
-          if os.environ.get('SIGNED') == 'true' and not all(provided):
-              raise SystemExit('Signed acceptance and production require the existing Android signing secrets')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write('android=' + str(all(provided)).lower() + '\n')
-          PY
       - name: Validate canonical assets and rights
         run: |
           python scripts/validate_assets.py
@@ -85,11 +68,11 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Verify API and schema migrations
@@ -106,16 +89,16 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 22
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install dependencies and build the offline Web app
@@ -129,7 +112,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/test_windows_platform.py
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-browser-evidence
           path: |
@@ -137,25 +120,24 @@ jobs:
             work/windows-migration.json
           if-no-files-found: error
 
-  android:
-    if: needs.prepare.outputs.android == 'true' || (github.event_name == 'workflow_dispatch' && inputs.release_channel == 'preview')
+  android-build:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: ''
       - name: Install Android SDK packages
@@ -166,44 +148,139 @@ jobs:
           npm ci
           npm run build:android
           npx cap sync android
-      - name: Prepare optional private Android signing material
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          python - <<'PY'
-          import base64, os
-          from pathlib import Path
-          encoded = os.environ.get('KEYSTORE_BASE64')
-          if encoded:
-              (Path(os.environ['RUNNER_TEMP']) / 'calligraphy-release.jks').write_bytes(base64.b64decode(encoded, validate=True))
-          PY
-      - name: Build and verify APK signing
+      - name: Build and bind APK to this source
         working-directory: apps/web/android
         env:
-          CALLIGRAPHY_REQUIRE_PRODUCTION_SIGNING: ${{ needs.prepare.outputs.signed == 'true' && '1' || '0' }}
-          CALLIGRAPHY_ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && format('{0}/calligraphy-release.jks', runner.temp) || '' }}
-          CALLIGRAPHY_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          CALLIGRAPHY_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          CALLIGRAPHY_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          SIGNED: ${{ needs.prepare.outputs.signed }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease
-          ./gradlew --stop
-          python ../../../scripts/validate_package.py --apk app/build/outputs/apk/release/app-release.apk
-          if [ "$CALLIGRAPHY_REQUIRE_PRODUCTION_SIGNING" = "1" ]; then
-            python ../../../scripts/validate_android_release.py --apk app/build/outputs/apk/release/app-release.apk --output ../../../android-signing.json
+          if [ "$SIGNED" = true ]; then
+            ./gradlew testDebugUnitTest assembleRelease -PcalligraUnsignedRelease=true
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
           else
-            python ../../../scripts/validate_android_release.py --apk app/build/outputs/apk/release/app-release.apk --allow-preview --output ../../../android-signing.json
+            ./gradlew testDebugUnitTest assembleRelease
+            apk=app/build/outputs/apk/release/app-release.apk
           fi
-      - name: Remove decoded keystore
-        if: always()
+          ./gradlew --stop
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          mkdir -p ../../../work/android-candidate
+          cp "$apk" ../../../work/android-candidate/candidate.apk
+          cp ../dist/build-meta.json ../../../work/android-candidate/android-build-provenance.json
+          cd ../../../work/android-candidate
+          printf '%s\n' "$SOURCE_SHA" > source-commit.txt
+          sha256sum candidate.apk android-build-provenance.json > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-build-package
+          path: work/android-candidate/
+          if-no-files-found: error
+
+  android-sign:
+    if: needs.prepare.outputs.signed == 'true'
+    needs: [prepare, android-build]
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+      - run: sdkmanager "build-tools;36.0.0"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-build-package
+          path: work/android-candidate
+      - name: Verify same-run unsigned package identity
+        working-directory: work/android-candidate
+        env:
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
         run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          (Path(os.environ['RUNNER_TEMP']) / 'calligraphy-release.jks').unlink(missing_ok=True)
-          PY
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(cat source-commit.txt)" = "$SOURCE_SHA"
+          sha256sum --strict --check SHA256SUMS.txt
+          test "$(python -c 'import json; print(json.load(open("android-build-provenance.json"))["commit"])')" = "$SOURCE_SHA"
+          ref_sha=$(git ls-remote origin "$GITHUB_REF" "$GITHUB_REF^{}" |
+            awk '$2 ~ /\^\{\}$/ { peeled=$1; next } { object=$1 } END { print peeled ? peeled : object }')
+          test "$ref_sha" = "$SOURCE_SHA"
+      - name: Sign the verified APK with the existing identity
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          [[ -n "$KEYSTORE" && -n "$STORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]
+          umask 077
+          keystore="$(mktemp --suffix=.jks "$RUNNER_TEMP/calligra-release-XXXXXX")"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$keystore"
+          unset KEYSTORE
+          mkdir -p work/android-signed
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$keystore" \
+            --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out work/android-signed/candidate.apk work/android-candidate/candidate.apk
+      - name: Verify the existing production signature and bind signed bytes
+        env:
+          CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          test -n "$CALLIGRAPHY_ANDROID_CERT_SHA256"
+          python scripts/validate_android_release.py --apk work/android-signed/candidate.apk
+          cp work/android-candidate/android-build-provenance.json work/android-candidate/source-commit.txt work/android-signed/
+          cd work/android-signed
+          sha256sum candidate.apk android-build-provenance.json > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-signing-package
+          path: work/android-signed/
+          if-no-files-found: error
+
+  android:
+    if: >-
+      always() && needs.prepare.result == 'success' && needs.android-build.result == 'success' &&
+      (needs.prepare.outputs.signed != 'true' || needs.android-sign.result == 'success')
+    needs: [prepare, android-build, android-sign]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+      - run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.prepare.outputs.signed == 'true' && 'android-signing-package' || 'android-build-package' }}
+          path: work/android-candidate
+      - name: Validate APK and provenance before actual acceptance
+        env:
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
+          SIGNED: ${{ needs.prepare.outputs.signed }}
+          CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ needs.prepare.outputs.signed == 'true' && vars.ANDROID_CERT_SHA256 || '' }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(cat work/android-candidate/source-commit.txt)" = "$SOURCE_SHA"
+          (cd work/android-candidate && sha256sum --strict --check SHA256SUMS.txt)
+          apk=apps/web/android/app/build/outputs/apk/release/app-release.apk
+          mkdir -p "$(dirname "$apk")"
+          cp work/android-candidate/candidate.apk "$apk"
+          python scripts/validate_package.py --apk "$apk"
+          args=()
+          if [ "$SIGNED" != true ]; then args+=(--allow-preview); fi
+          python scripts/validate_android_release.py --apk "$apk" --output android-signing.json "${args[@]}"
       - name: Download and verify the signed Android upgrade baseline
         if: needs.prepare.outputs.signed == 'true'
         env:
@@ -223,19 +300,19 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Upgrade the production-signed app on Android
         if: needs.prepare.outputs.signed == 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           arch: x86_64
           disable-animations: true
           script: bash scripts/test_android_upgrade.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && needs.prepare.outputs.signed == 'true'
         with:
           name: android-upgrade-evidence
           path: work/android-upgrade/*
           if-no-files-found: warn
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Test font selection from the packaged Android web assets
@@ -253,7 +330,7 @@ jobs:
           pdf=()
           if [ -f "$native_project" ]; then pdf=(--native-pdf work/android-upgrade/typesetting-native.pdf); fi
           python scripts/test_hybrid_pdf_browser.py --url http://127.0.0.1:5180/ --output work/hybrid-pdf-android "${pdf[@]}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-japanese-font-evidence
           path: |
@@ -268,9 +345,9 @@ jobs:
         run: |
           mkdir -p release-artifacts
           cp apps/web/android/app/build/outputs/apk/release/app-release.apk "release-artifacts/CalligraphyStudio-Android-$VERSION.apk"
-          cp apps/web/dist/build-meta.json release-artifacts/android-build-provenance.json
+          cp work/android-candidate/android-build-provenance.json release-artifacts/android-build-provenance.json
           cp android-signing.json release-artifacts/android-signing.json
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release
           path: release-artifacts/*
@@ -280,16 +357,16 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Build portable web bundle
@@ -313,7 +390,7 @@ jobs:
           python scripts/test_japanese_browser.py --url http://127.0.0.1:5178
           python scripts/test_extraction_browser.py --url http://127.0.0.1:5178
           python scripts/test_historical_page_browser.py --url http://127.0.0.1:5178 --output work/historical-page.json
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: historical-page-evidence
           path: work/historical-page.json
@@ -351,7 +428,7 @@ jobs:
           (cd work/web-baseline && grep '  CalligraphyStudio-Web-0.10.0.zip$' SHA256SUMS.txt | sha256sum --strict --check -)
           python -m zipfile -e work/web-baseline/CalligraphyStudio-Web-0.10.0.zip work/old-web
           python scripts/test_v010_browser_migration.py --baseline work/old-web --current work/offline-web --output work/v010-migration.json
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-japanese-font-evidence
           path: |
@@ -366,7 +443,7 @@ jobs:
             work/v010-migration.json
             work/hybrid-pdf-web/*
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-release
           path: |
@@ -382,29 +459,31 @@ jobs:
       contents: write
     environment: release
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: release-artifacts
           pattern: "*-release"
           merge-multiple: true
       - name: Verify one commit and create final receipts
         env:
-          INCLUDE_ANDROID: ${{ needs.prepare.outputs.android }}
           RELEASE_COMMIT: ${{ needs.prepare.outputs.sha }}
         run: |
-          test "$INCLUDE_ANDROID" = "true"
           python scripts/create_release_manifest.py --directory release-artifacts --commit "$RELEASE_COMMIT"
       - name: Publish complete release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_COMMIT: ${{ needs.prepare.outputs.sha }}
         run: |
+          ref_sha=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" |
+            awk '$2 ~ /\^\{\}$/ { peeled=$1; next } { object=$1 } END { print peeled ? peeled : object }')
+          test "$ref_sha" = "$RELEASE_COMMIT"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite it."
             exit 1
@@ -418,6 +497,9 @@ jobs:
           (cd draft-readback && sha256sum --strict --check SHA256SUMS.txt)
           python scripts/validate_package.py --web-zip "draft-readback/CalligraphyStudio-Web-$VERSION.zip"
           python scripts/validate_package.py --apk "draft-readback/CalligraphyStudio-Android-$VERSION.apk"
+          ref_sha=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" |
+            awk '$2 ~ /\^\{\}$/ { peeled=$1; next } { object=$1 } END { print peeled ? peeled : object }')
+          test "$ref_sha" = "$RELEASE_COMMIT"
           gh release edit "$TAG" --draft=false --latest --notes-file "$notes"
 
       - name: Re-download published files and verify checksums
