@@ -4,6 +4,10 @@ apply plugin: 'com.android.application'
 def signingNames = ['CALLIGRAPHY_ANDROID_KEYSTORE', 'CALLIGRAPHY_ANDROID_STORE_PASSWORD', 'CALLIGRAPHY_ANDROID_KEY_ALIAS', 'CALLIGRAPHY_ANDROID_KEY_PASSWORD']
 def providedSigning = signingNames.collect { System.getenv(it) }
 def hasReleaseSigning = providedSigning.every { it != null && !it.isEmpty() }
+def unsignedRelease = providers.gradleProperty('calligraUnsignedRelease').orNull == 'true'
+if (unsignedRelease && hasReleaseSigning) {
+    throw new GradleException('The unsigned build must not receive Android release signing credentials.')
+}
 if (providedSigning.any { it != null && !it.isEmpty() } && !hasReleaseSigning) {
     throw new GradleException('Incomplete Android release signing configuration. Supply all four CALLIGRAPHY_ANDROID_* variables.')
 }
@@ -39,7 +43,9 @@ android {
     }
     buildTypes {
         release {
-            signingConfig hasReleaseSigning ? signingConfigs.production : signingConfigs.debug
+            if (!unsignedRelease) {
+                signingConfig hasReleaseSigning ? signingConfigs.production : signingConfigs.debug
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
