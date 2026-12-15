@@ -16,18 +16,24 @@ launch() {
   grep -q '^Status: ok' "$evidence/$generation-launch.txt"
   # Android may report the activity launched while its WebView restores the
   # workspace. Inspect the actual editor before recording the candidate.
-  local attempt
+  local attempt screen="$evidence/$generation-screen.xml"
+  local remote_screen="/sdcard/calligra-upgrade-$generation.xml"
+  local ready=false
   for attempt in {1..12}; do
-    adb shell uiautomator dump /sdcard/calligra-upgrade.xml
-    adb pull /sdcard/calligra-upgrade.xml "$evidence/$generation-screen.xml"
-    if [[ "$generation" == baseline ]] || grep -Eq '集字内容|生成作品|Composition text|Generate' "$evidence/$generation-screen.xml"; then
+    # UiAutomator can report an empty root during the transition to the WebView.
+    if adb shell rm -f "$remote_screen" &&
+       adb shell uiautomator dump "$remote_screen" &&
+       adb pull "$remote_screen" "$screen" &&
+       grep -Fq "package=\"$package\"" "$screen" &&
+       { [[ "$generation" == baseline ]] || grep -Eq '集字内容|生成作品|Composition text|Generate' "$screen"; }; then
+      ready=true
       break
     fi
     sleep 2
   done
-  grep -q "package=\"$package\"" "$evidence/$generation-screen.xml"
-  if [[ "$generation" == candidate ]]; then
-    grep -Eq '集字内容|生成作品|Composition text|Generate' "$evidence/$generation-screen.xml"
+  if [[ "$ready" != true ]]; then
+    echo "Could not verify the $generation editor screen" >&2
+    return 1
   fi
   adb exec-out screencap -p > "$evidence/$generation-screen.png"
   local pid
