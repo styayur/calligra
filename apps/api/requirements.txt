@@ -1,9 +1,9 @@
-fastapi==0.165.0
+fastapi==0.168.0
 starlette==1.10.0
-uvicorn[standard]==0.54.0
-sqlalchemy==2.1.9
+uvicorn[standard]==0.56.0
+sqlalchemy==2.1.10
 pydantic==2.14.4
-pydantic-settings==2.16.3
+pydantic-settings==2.16.4
 python-multipart==0.0.34
 Pillow==13.0.0
 lmdb==3.0.0
@@ -13,4 +13,4 @@ httpx==0.29.0
 uharfbuzz==0.57.0
 freetype-py==2.5.1
 brotli==1.2.1
-regex==2026.11.25
+regex==2026.12.10
