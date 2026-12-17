@@ -3,7 +3,7 @@
   Calligra
 </h1>
 
-<p align="center">An open-source East Asian calligraphy workbench for composing, restoring and publishing calligraphic works.</p>
+<p align="center">Compose Chinese, Japanese and Korean calligraphy from historical glyphs and digital fonts.</p>
 
 <p align="center">
   <a href="https://styayur.github.io/calligra/"><img src="https://img.shields.io/badge/Web-Open-345747" alt="Open web app"></a>
@@ -35,10 +35,10 @@ Calligra distinguishes sourced historical glyphs, digital fonts and IDS componen
 
 | Platform | Start |
 | --- | --- |
-| Windows, macOS, Linux | Open [Pages](https://styayur.github.io/calligra/) and install the PWA if preferred. Serve the unpacked Web ZIP on localhost for an independent copy. |
+| Windows, macOS, Linux | Open [Pages](https://styayur.github.io/calligra/) and install the PWA if preferred. Serve the unpacked Web ZIP on localhost for an independent copy. Opening index.html directly cannot install the PWA. |
 | Android 7.0+ | Install the signed APK from [Releases](https://github.com/styayur/calligra/releases/latest). The app can check for updates. |
 | Local Companion | Run the [optional local service](docs/PWA_COMPANION.md) for installable font compilation or DOCX/ODT conversion. Artwork PDF runs in the browser or Android app. |
 
-Prepare offline fonts while connected, then work offline. Projects and personal libraries are stored on the device. [Migration and backup guide](docs/MIGRATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+Prepare offline fonts while connected, then work offline. Back up projects and personal libraries before changing browser profiles or site origins. [Migration and backup guide](docs/MIGRATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 The app is GPL-3.0-or-later. Check the release SHA256SUMS.txt before installing. Each bundled source retains its own rights and attribution.
