@@ -341,28 +341,28 @@
       ]
     },
     {
-      "id": "npm:@capacitor/android@8.6.3",
+      "id": "npm:@capacitor/android@8.7.1",
       "name": "@capacitor/android",
       "category": "locked-production-dependency",
-      "version": "8.6.3",
+      "version": "8.7.1",
       "source_uri": "https://www.npmjs.com/package/@capacitor/android",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/_capacitor_android/8.6.3/LICENSE",
+        "path": "licenses/npm/_capacitor_android/8.7.1/LICENSE",
         "sha256": "9c6ebf3e5ab832ba4d5af38f340978e1fedbfee6e3d23662dfdb8917a9d864dd"
       },
       "additional_notices": [],
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:@capacitor/core@8.6.3",
+      "id": "npm:@capacitor/core@8.7.1",
       "name": "@capacitor/core",
       "category": "locked-production-dependency",
-      "version": "8.6.3",
+      "version": "8.7.1",
       "source_uri": "https://www.npmjs.com/package/@capacitor/core",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/_capacitor_core/8.6.3/LICENSE",
+        "path": "licenses/npm/_capacitor_core/8.7.1/LICENSE",
         "sha256": "9c6ebf3e5ab832ba4d5af38f340978e1fedbfee6e3d23662dfdb8917a9d864dd"
       },
       "additional_notices": [],
@@ -438,28 +438,42 @@
       "notes": "Verbatim licence from the locked npm version’s upstream commit. Its published tarball omits the monorepo licence."
     },
     {
-      "id": "npm:@radix-ui/react-compose-refs@1.1.5",
+      "id": "npm:@radix-ui/react-compose-refs@1.1.7",
       "name": "@radix-ui/react-compose-refs",
       "category": "locked-production-dependency",
-      "version": "1.1.5",
+      "version": "1.1.7",
       "source_uri": "https://www.npmjs.com/package/@radix-ui/react-compose-refs",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/_radix-ui_react-compose-refs/1.1.5/LICENSE",
+        "path": "licenses/npm/_radix-ui_react-compose-refs/1.1.7/LICENSE",
         "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
       },
       "additional_notices": [],
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:@radix-ui/react-slot@1.5.0",
+      "id": "npm:@radix-ui/react-slot@1.5.3",
       "name": "@radix-ui/react-slot",
       "category": "locked-production-dependency",
-      "version": "1.5.0",
+      "version": "1.5.3",
       "source_uri": "https://www.npmjs.com/package/@radix-ui/react-slot",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/_radix-ui_react-slot/1.5.0/LICENSE",
+        "path": "licenses/npm/_radix-ui_react-slot/1.5.3/LICENSE",
+        "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+      },
+      "additional_notices": [],
+      "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
+    },
+    {
+      "id": "npm:@radix-ui/utils@0.0.5",
+      "name": "@radix-ui/utils",
+      "category": "locked-production-dependency",
+      "version": "0.0.5",
+      "source_uri": "https://www.npmjs.com/package/@radix-ui/utils",
+      "license": "MIT",
+      "license_text": {
+        "path": "licenses/npm/_radix-ui_utils/0.0.5/LICENSE",
         "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
       },
       "additional_notices": [],
@@ -474,6 +488,20 @@
       "license": "MIT",
       "license_text": {
         "path": "licenses/npm/_types_react/19.3.3/LICENSE",
+        "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+      },
+      "additional_notices": [],
+      "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
+    },
+    {
+      "id": "npm:@types/react-dom@19.3.0",
+      "name": "@types/react-dom",
+      "category": "locked-production-dependency",
+      "version": "19.3.0",
+      "source_uri": "https://www.npmjs.com/package/@types/react-dom",
+      "license": "MIT",
+      "license_text": {
+        "path": "licenses/npm/_types_react-dom/19.3.0/LICENSE",
         "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
       },
       "additional_notices": [],
@@ -536,14 +564,14 @@
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:fflate@0.8.3",
+      "id": "npm:fflate@0.8.4",
       "name": "fflate",
       "category": "locked-production-dependency",
-      "version": "0.8.3",
+      "version": "0.8.4",
       "source_uri": "https://www.npmjs.com/package/fflate",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/fflate/0.8.3/LICENSE",
+        "path": "licenses/npm/fflate/0.8.4/LICENSE",
         "sha256": "0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551"
       },
       "additional_notices": [],
@@ -578,14 +606,14 @@
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:i18next@27.2.10",
+      "id": "npm:i18next@27.2.12",
       "name": "i18next",
       "category": "locked-production-dependency",
-      "version": "27.2.10",
+      "version": "27.2.12",
       "source_uri": "https://www.npmjs.com/package/i18next",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/i18next/27.2.10/LICENSE",
+        "path": "licenses/npm/i18next/27.2.12/LICENSE",
         "sha256": "1cd0a2b02a6cc40ef8ee16310d13eeffdd7b5de4a562fd3ee7c921d8eb54f60a"
       },
       "additional_notices": [],
@@ -620,28 +648,28 @@
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:konva@10.11.0",
+      "id": "npm:konva@10.14.0",
       "name": "konva",
       "category": "locked-production-dependency",
-      "version": "10.11.0",
+      "version": "10.14.0",
       "source_uri": "https://www.npmjs.com/package/konva",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/konva/10.11.0/LICENSE",
+        "path": "licenses/npm/konva/10.14.0/LICENSE",
         "sha256": "7190132c82df30243dc2ba512c9509ea3b629329b4266e9f2c3b5dbd04029613"
       },
       "additional_notices": [],
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:lucide-react@1.83.0",
+      "id": "npm:lucide-react@1.91.0",
       "name": "lucide-react",
       "category": "locked-production-dependency",
-      "version": "1.83.0",
+      "version": "1.91.0",
       "source_uri": "https://www.npmjs.com/package/lucide-react",
       "license": "ISC",
       "license_text": {
-        "path": "licenses/npm/lucide-react/1.83.0/LICENSE",
+        "path": "licenses/npm/lucide-react/1.91.0/LICENSE",
         "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
       },
       "additional_notices": [],
