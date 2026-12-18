@@ -28,7 +28,6 @@ Small refactors, focused dependency replacements, tests and documentation improv
 Use observed commands only:
 
 ```sh
-npm ci --prefix apps/desktop
 npm ci --prefix apps/web
 npm run build --prefix apps/web
 ```
