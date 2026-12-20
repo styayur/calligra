@@ -27,14 +27,15 @@ class ExamplePlugin:
         yield json.dumps(example()).encode()
 
 
-def test_unreviewed_pack_requires_explicit_selection(tmp_path):
+@pytest.mark.parametrize("pack_id", ["review-cn-012", "museum-study"])
+def test_unreviewed_pack_requires_explicit_selection(tmp_path, pack_id):
     from fastapi.testclient import TestClient
     from app.config import Settings
     from app.main import create_app
 
     class ReviewPlugin:
         def chunks(self):
-            yield json.dumps(dict(example(), id="review-cn-012")).encode()
+            yield json.dumps(dict(example(), id=pack_id)).encode()
 
     settings = Settings(database_url=f"sqlite:///{(tmp_path / 'review.db').as_posix()}",
                         assets_dir=tmp_path / "assets", seed_demo=False, seed_fonts=False,

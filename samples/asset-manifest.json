@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "release": "0.12.0-rc.1",
+  "release": "0.12.0",
   "font_packs": [
     "fonts/manifest.json",
     "fonts/japanese/manifest.json",

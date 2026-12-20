@@ -1,3 +1,4 @@
+import { readingLabel } from '../../lib/glyphPacks'
 import { uiText } from "../../i18n"
 import { useEffect, useMemo, useState } from 'react'
 import { candidatePage } from '../../api/candidates'
@@ -126,9 +127,9 @@ export function SimilarGlyphs({ glyph }: { glyph: GlyphInstance }) {
           >
             <img loading="lazy" src={item.asset.url} alt={item.character} />
             <span>
-              {item.source.work || (item.provenance.type === 'original' ? (item.metadata?.history_unverified ? uiText("本机导入") : uiText("原帖")) : item.source.style || uiText("结构替补"))}
+              {item.source.work || (item.provenance.type === 'original' ? (readingLabel(item)) : item.source.style || uiText("结构替补"))}
             </span>
-            <small>{item.source.writing_tradition || 'Unknown'} · {item.source.source_role === 'coverage-fallback' ? 'Coverage fallback' : item.source.source_role === 'handwriting' ? 'Handwriting' : item.source.source_role === 'calligraphy' ? 'Calligraphy' : item.provenance.type} · {item.source.license || 'Unknown licence'}</small>
+            <small>{item.source.writing_tradition || 'Unknown'} · {item.source.source_role === 'coverage-fallback' ? 'Coverage fallback' : item.source.source_role === 'handwriting' ? 'Handwriting' : item.source.source_role === 'calligraphy' ? 'Calligraphy' : item.provenance.type === 'original' ? readingLabel(item) : item.provenance.type} · {item.source.license || 'Unknown licence'}</small>
             {sort && context.length > 0 && profiles.has(item.id) && (
               <small>{harmonyScore(profileCost(profiles.get(item.id)!, context))} / 100</small>
             )}

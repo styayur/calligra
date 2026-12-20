@@ -26,6 +26,12 @@ async () => {
   let first, count = 0, chunks = 0
   const start = performance.now()
   const files = Array.from(document.querySelector('input').files)
+  let reads = 0
+  for (const file of files.filter(f => f.name !== 'index.json')) {
+    const read = file.arrayBuffer.bind(file)
+    file.arrayBuffer = () => { reads++; return read() }
+    file.text = () => { throw Error('Unverified second file read') }
+  }
   for await (const {pack, glyphs, digest} of readGlyphChunks(files)) {
     if (!first) first = {pack, glyphs}
     count = await installGlyphPack(pack, glyphs, digest)
@@ -40,6 +46,18 @@ async () => {
     skipped++
   }
   const recheckMs = Math.round(performance.now() - recheck)
+  if (reads !== 2 * chunks) throw Error('Expected one read per verification')
+  const changed = files.map(file => file.name === 'index.json' ? file :
+    new File([new Uint8Array([0]), file.slice(1)], file.name))
+  let rejected = false
+  try {
+    const next = await readGlyphChunks(changed, {installed: committedChunk}).next()
+    if (!next.done) throw Error('Accepted changed bytes')
+  } catch (error) {
+    if (error.message === 'Accepted changed bytes') throw error
+    rejected = true
+  }
+  if (!rejected) throw Error('Missing digest rejection')
   const query = first.glyphs[0].character
   const needsReview = ['review-cn-012','review-kr-012','review-jcg-012'].includes(first.pack.id)
   if (needsReview) {
@@ -63,7 +81,7 @@ async () => {
   const disabled = (await packedGlyphs(query, {}, {limit: 1})).length
   await enableGlyphPack(first.pack.id, true)
   const enabled = (await packedGlyphs(query, {}, {limit: 1})).length
-  return {count, chunks, elapsedMs, repeated, skipped, recheckMs, needsReview,
+  return {count, chunks, elapsedMs, repeated, skipped, recheckMs, needsReview, reads, rejected,
     lookupP50Ms: times[24], lookupP95Ms: times[47], selected: selected.length, page, disabled, enabled}
 }
 """

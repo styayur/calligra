@@ -2,7 +2,7 @@
 
 Open [Calligra Pages](https://styayur.github.io/calligra/) in a modern browser. Chromium browsers offer installation from the app or the browser menu. On Safari, use Add to Dock when available. The downloadable Web ZIP can be served over HTTPS or localhost. Opening index.html directly from disk cannot install a service worker.
 
-The workbench and available built-in resources run locally after the first load. Use **Download offline fonts** while online if you need all bundled styles after going offline. Individual fonts are otherwise fetched on demand and cached after checksum verification. Projects and the personal library stay in the current browser profile and site origin. Back up both before resetting the profile or moving between copies of the app.
+Wait until the offline font control becomes available. The service worker checks the build and restores the individual image, catalogue and licence URLs from a single verified resource bundle. A failed update leaves the active version in place. Matching cached fonts carry over after SHA-256 verification. Use **Download offline fonts** while online if you need all bundled styles after going offline. Individual fonts are otherwise fetched on demand and cached after checksum verification. Projects and the personal library stay in the current browser profile and site origin. Back up both before resetting the profile or moving between copies of the app.
 
 When a new version is ready, save your work and close all Calligra windows. The browser activates the replacement worker when the previous version has no open windows. If a browser removes cached files to reclaim space, rebuild the offline cache while online.
 

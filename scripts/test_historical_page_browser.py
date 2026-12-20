@@ -119,6 +119,7 @@ def exercise(browser, url, manifest, regional=False):
             assert all(high <= 4 for _, high in diff.getextrema())
     assisted = None
     if source.get("guided_region"):
+        page.once("dialog", lambda dialog: dialog.accept())
         page.get_by_label("原图", exact=True).set_input_files(scan)
         for field, value in zip(("左 (px)", "上 (px)", "宽 (px)", "高 (px)"), source["guided_region"], strict=True):
             page.get_by_label(field, exact=True).fill(str(value))

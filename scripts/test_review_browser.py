@@ -21,6 +21,12 @@ def exercise(page, url, folder):
     picker = page.get_by_label("安装本机字库分包")
     status = page.locator("form > [role=status]")
     page.context.set_offline(True)
+    # Inject only the estimate. No storage is filled and existing data must survive.
+    page.evaluate("navigator.storage.estimate = async () => ({quota: 4096, usage: 4095})")
+    picker.set_input_files(files)
+    expect(status).to_contain_text("本机存储空间不足", timeout=30000)
+    expect(page.locator(".private-glyphs li").filter(has_text=name)).to_have_count(0)
+    page.evaluate("delete navigator.storage.estimate")
     if len(index["chunks"]) > 3:
         picker.set_input_files(files)
         page.wait_for_function("document.querySelector('progress[aria-label=已安装分包]')?.value >= 1")
@@ -41,6 +47,7 @@ def exercise(page, url, folder):
     panel.get_by_label("字库来源").select_option(name)
     page.get_by_label("搜索字形").fill(char)
     card = panel.locator(".glyph-result").filter(has=page.get_by_alt_text(char, exact=True)).first
+    expect(card).to_contain_text("待校对")
     expect(card.locator("img")).to_have_attribute("alt", char)
     card.locator(".compare-glyph").click()
     location = panel.locator(".source-location").first

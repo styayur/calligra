@@ -15,7 +15,9 @@
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a>
 </p>
 
-[0.12.0-rc.1 · Corpus & Aesthetics · 評価結果](docs/CORPUS_AESTHETICS_012.md) · [歴史字形集](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md)
+[0.12.0 · Corpus & Aesthetics](docs/CORPUS_AESTHETICS_012.md) · [歴史字形集](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md) · [リリースノート](release/RELEASE_NOTES_0.12.0.md)
+
+[作品の比較例と編集用プロジェクト](https://github.com/styayur/calligra/releases/download/v0.12.0-rc.1/calligra-original-layout-v12.zip)には未校訂の翻刻が含まれます。未校訂の字形集を使う場合は明示的に選び、原本と照合してください。ストレージを消去する前に個人資料をバックアップしてください。
 
 ## 作品例
 
