@@ -2,27 +2,82 @@
 
 Use the original scan, choose a text region and review each crop against the original before confirming a transcription. Regular inscription panels can be divided into rows and columns. For connected kana, use one region and confirm the full sequence. The personal library retains the scan digest, pixel coordinates, processing settings and transcription. The projection and guided grid tools produce unlabelled suggestions. Choose Original to preserve the crop pixels, or preview the mask before using it.
 
+## Optional historical suggestions in development
+
+The development Companion can read single-character crops from the original image using CPU inference. The v0.11.0 release supports the modern print route. Neither build includes recognition weights.
+
+From the repository root, using Python 3.12, install the optional runtime and download the desired profiles once. Omit profiles you do not need. Keep the downloaded licences, training-source credits and model files together for local use.
+
+```sh
+python -m pip install -r apps/api/requirements-companion.txt -r apps/api/requirements-historical-ocr.txt
+python scripts/fetch_historical_ocr.py --models work/ocr-models koten_ja hanmun_ko ppocr_zh
+python apps/api/launch_companion.py --ocr-model-dir work/ocr-models --origin http://127.0.0.1:5178
+```
+
+Use the exact origin serving your [local Web build](PWA_COMPANION.md). In Materials, open a scan, select the writing tradition, mark one glyph per crop and open the recognition controls. Enter the local connection code and select the historical material type. Each run skips labelled boxes and connected kana. Review the suggested text alongside the original. Accept, correct or type it, then move to the next unreviewed glyph. Only confirmed text is saved. A saved recognition record retains the engine, model and alphabet digests, original suggestion, score and whether the confirmed transcription differs. A null suggestion requires manual entry. Changing a crop discards its prediction.
+
+The authenticated loopback `POST /api/workbench/scan-recognition` accepts the profile ID as `language` and a `crops` list of 1–200 base64 PNGs, at most 384 pixels per side and 32 MiB per request. The existing Tesseract IDs remain valid. The Companion checks each historical model and alphabet against [pinned SHA-256 values](../apps/api/app/services/historical_ocr.py) before inference. It loads local files only. All acquisition URLs and notice digests are in the [download script](../scripts/fetch_historical_ocr.py).
+
 ## Routing by material
 
 | Material | Local Calligra workflow | Research candidate |
 | --- | --- | --- |
 | Modern printed Chinese or Japanese | Install the corresponding Tesseract data and ask for single-character suggestions. Scores under 65 or characters outside the model's expected script return no text. | PaddleOCR detection plus script-specific recognizers for page or line input |
-| Classical Japanese books | Review the original and draw or refine boxes; optionally record connected kana as a group. | Local NDL Kotenseki OCR-Lite. CODH RURI can be evaluated on publicly shareable IIIF pages. |
+| Classical Japanese books | `koten_ja` runs the NDL line reader on a vertical strip containing eight repetitions of one isolated crop. Keep connected kana groups manual. | Evaluate natural lines separately from isolated glyphs. |
+| Chinese historical documents | `ppocr_zh` uses a PP-OCRv5 mobile recognizer and accepts one Han character. Check traditional forms carefully. | Separate verification is needed for each script style. |
 | Chinese rubbings | Start from the inscription region. Use the grid for regular rows and columns, then correct each box and label. | Train or evaluate layout and recognition separately on rights-cleared rubbings using Kraken/eScriptorium. |
 | Cursive handwriting | Review connected marks, split or merge boxes, and confirm the sequence manually. | Kraken/eScriptorium with a verified model for the source, or primary-source benchmarks such as CalligraphicOCR. |
-| Korean | Modern printed Hangul can use a separately installed `kor` Tesseract model. Historical Hanja and Jamo remain in the manual review workflow. | Historical sources require separate references and evaluations. |
+| Korean | Use Tesseract `kor` for modern printed Hangul. The experimental `hanmun_ko` route accepts Hanja or one Hangul block, including supported historical jamo sequences. | The upstream model targets 19th–20th century print. Earlier examples are exploratory. |
+
+All historical routes use grayscale contrast adjustment, polarity estimation and a white margin. Chinese CTC output must collapse to a single Han symbol. Korean scoring uses the weakest classifier decision across script and glyph or jamo components. Both routes require 65/100. Japanese scoring takes the lower of the average winning token score and the winning count divided by the larger of eight or the decoded length. It requires 80/100. These scores express model decisions and agreement within one crop. They have no calibration as probabilities of correctness. A repeated crop contributes one observation.
+
+## Historical crop evaluation in development
+
+Windows CPU, Python 3.12.16, ONNX Runtime 1.32.0, NumPy 2.4.6 and Pillow 13.0.0. The evaluator compares each returned suggestion with the exact reference string. It keeps script differences such as 結 versus 结 and preserves abstentions in the denominator.
+
+| Source | Crops | Exact | Wrong | Abstained |
+| --- | ---: | ---: | ---: | ---: |
+| [Wang epitaph heading](../tests/fixtures/historical-page/wang-epitaph-manifest.json) | 3 | 0 | 0 | 3 |
+| [快雪時晴帖](../tests/fixtures/historical-page/snow-manifest.json) | 21 | 9 | 2 | 10 |
+| [훈민정음 언해본](../tests/fixtures/historical-page/eonhae-manifest.json) | 26 | 23 | 0 | 3 |
+| [ぢぐち, bundled masks](../apps/web/public/japanese/glyphs.json) | 20 | 9 | 0 | 11 |
+| [ぢぐち, page 7](../tests/fixtures/historical-page/diguchi-holdout-manifest.json) | 2 | 2 | 0 | 0 |
+| CODH 200003803 源氏物語 | 200 | 92 | 9 | 99 |
+| CODH 200014740 雨月物語 | 200 | 96 | 15 | 89 |
+| CODH 200015779 浮世風呂 | 200 | 130 | 18 | 52 |
+| Total | 672 | 361 | 44 | 267 |
+
+Exact coverage was **53.7%** of the selected crops. Of 405 suggestions, 361 matched (89.1%). At least 311 crops required manual entry or correction. All 672 require human verification. The Wang rubbing was a negative control for the Chinese model. Rubbing and cursive material types remain manual in the editor. The same 20 ぢぐち sources yielded zero exact Tesseract matches with the earlier print preprocessing described below.
+
+These are development measurements on known boxes. They provide no estimate of automatic page localization or independently held-out accuracy. The Chinese and Korean labels are provisional visual readings from selected pages. The [NDL OCR research report](https://lab.ndl.go.jp/data_set/r4_koten/) describes using CODH crops to construct training data. Training overlap for the evaluated weights cannot be ruled out for any route. The three 200-crop samples were fixed by sorting the official coordinate rows by SHA-256 of UTF-8 `Image:X:Y:Char ID` and taking the first 200 per book, without quality filtering. The sample mix heavily favors Japanese material.
+
+To reproduce, use the local source images prepared by `python scripts/build_regional_packs.py --fetch` and the three [pinned CODH archives](DATA_SOURCES.md). Install the API dependencies in addition to the optional runtime. The output includes source locations and all per-glyph decisions. Additional Chinese fixtures may be supplied by repeating `--chinese MANIFEST IMAGE` using the same manifest fields as 快雪時晴帖.
+
+```sh
+python -m pip install -r apps/api/requirements.txt
+python scripts/evaluate_historical_ocr.py --models work/ocr-models --output work/ocr-eval.json --eonhae work/eonhae.jpg --chinese tests/fixtures/historical-page/snow-manifest.json work/snow.jpg --codh data/imports/codh
+```
+
+For the browser check, serve the built app on loopback port 5178 with Playwright Chromium installed. The test starts a separate authenticated Companion and checks eight selected crops through confirmation, manual correction and library reload. It verifies model and alphabet hashes against the response. These eight are a subset of the table.
+
+```sh
+python scripts/test_historical_ocr_browser.py --url http://127.0.0.1:5178 --models work/ocr-models --eonhae work/eonhae.jpg --snow work/snow.jpg
+```
 
 ## Upstream options and rights
 
 | Project | Input, output and operation | Rights assessment |
 | --- | --- | --- |
 | [CODH KuroNet / RURI](https://codh.rois.ac.jp/kuronet/) | Logged-in IIIF page recognition. The service now runs RURI. Outputs can inform review of coordinates and transcriptions. | CODH's sample corpus terms are CC BY-SA 4.0. A separate grant is needed for model redistribution. Calligra does not transmit scans to this service. |
-| [NDL Kotenseki OCR-Lite](https://github.com/ndl-lab/ndlkotenocr-lite/tree/1.4.3) | CPU offline page layout and line recognition. The v1.4.3 Windows ZIP is about 153 MB, including its runtime. The locator and recognition ONNX files total about 83 MB. | NDL publishes the application under CC BY 4.0 with separate dependency notices. Review the exact model and named training sources before redistribution. |
+| [NDL Kotenseki OCR-Lite](https://github.com/ndl-lab/ndlkotenocr-lite/tree/008c09838cfefec8fdcac72982d5d54a5051aefc) | The optional route uses the 42,442,247-byte PARSeq ONNX file and its character table directly from the repository. | The [National Diet Library release](https://lab.ndl.go.jp/news/2024/2024-11-26/) identifies CC BY 4.0 for the software distribution. No separate weight-specific grant was found. Retain its notice and review training-source terms before any redistribution. |
 | [Kraken](https://github.com/mittagessen/kraken) and [eScriptorium](https://gitlab.com/scripta/escriptorium) | Local or self-hosted trainable layout, reading order and transcription. Model choice determines download size. Output formats include ALTO and PAGE XML. | Kraken code is Apache-2.0. Obtain each model's own licence and training-data record. No model was selected for bundling. |
-| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) | Local detection and recognition with CPU/GPU backends. Deployment size varies by recognizer and backend. | Framework is Apache-2.0. Audit the specific recognizer, weights and provenance independently. |
+| [PP-OCRv5 mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec) | The optional route uses the 16,537,064-byte [ONNX conversion by Satoru Nakamura](https://huggingface.co/nakamura196/ppocrv5-mobile-web-onnx/tree/dc7e2271c00d961a4c0a38dcebe23beb735ba33e) and its dictionary. | Both PaddlePaddle Authors' model card and the conversion identify Apache-2.0. The converter cites upstream revision `682f205`. |
+| [Old Hangul OCR](https://github.com/ysjbserver/old-hangul-OCR/tree/2a9257c9437aaf5109af1e3af82777a408b7dc58) | The optional route uses the 27,024,221-byte mixed Hanja/Hangul ONNX model and its alphabet. | Jin Yi (Aspere) publishes the code and weights under MIT. Preserve the supplied licence and training credits. The [source record](https://github.com/ysjbserver/old-hangul-OCR/blob/2a9257c9437aaf5109af1e3af82777a408b7dc58/README.md) names Korean Wikisource, National Library of Korea materials and MSIT/NIA AI Hub datasets 504, 71295, 234, 603 and 71294. AI Hub requires source acknowledgement. |
 | [Multi-Stage-KCR](https://github.com/RuiyangJu/Multi-Stage-KCR) | Whole-page detection, crops, classification, reading order and an optional network-based correction stage. Authors report separate real and synthetic metrics. | The stated CC BY-SA 4.0 terms cover the dataset. Review detector checkpoints, the Metom classifier and code independently. |
 
-No new OCR weights are included. The benchmark baseline is 0/20 on historical CODH crops and 0/6 automatic original-page localizations at IoU ≥ 0.5 across the two baseline fixtures. The original-page labels are partial. An unmatched proposal cannot be confidently counted as a false positive. Keep results from manually guided regions separate from whole-page automation.
+## Earlier baseline
+
+The benchmark baseline is 0/20 on historical CODH crops and 0/6 automatic original-page localizations at IoU ≥ 0.5 across the two baseline fixtures. The original-page labels are partial. An unmatched proposal cannot be confidently counted as a false positive. Keep results from manually guided regions separate from whole-page automation.
 
 ### Original-page results
 

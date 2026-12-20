@@ -647,6 +647,28 @@ input[type='checkbox'] {
   border-color: #94ab97;
   background: #fafbf8;
 }
+.glyph-result, .source-study article { min-width: 0; }
+.glyph-result > button { width: 100%; }
+.source-study, .source-location, .variant-links {
+  color: #455b4d;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin-block: 10px;
+}
+.source-study img { width: 100%; aspect-ratio: 1; object-fit: contain; margin-bottom: 6px; }
+.source-location canvas, .source-location input { width: 100%; margin-block: 5px; }
+.source-location .page-zoom { margin: auto; padding: 12px; border-radius: 6px; }
+.source-location .page-zoom::backdrop { background: #16241ecc; }
+.source-location .page-zoom canvas { width: auto; max-width: 88vw; max-height: 78vh; }
+.source-location input::file-selector-button { max-width: 100%; }
+.source-study article { border-top: 1px solid #dfe5de; padding-block: 8px; }
+.source-study p { margin: 5px 0; line-height: 1.5; }
+.source-study a, .variant-links a { text-decoration: underline; }
+.compare-glyph, .source-study button, .variant-links button, .source-location button {
+  padding: 6px; color: #47634e; font-size: 12px; border-radius: 4px;
+}
+.compare-glyph[aria-pressed=true], .compare-glyph:hover, .variant-links button:hover { background: #e5efe5; }
+.variant-links button { font-size: 18px; min-width: 34px; }
 .glyph-card > img {
   width: 100%;
   aspect-ratio: 1;

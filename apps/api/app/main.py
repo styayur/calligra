@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.config import Settings, get_settings
 from app.database import Database
 from app.models import Glyph
-from app.routes import compose, fallback, glyphs, metadata, projects, search, similarity
+from app.routes import compose, fallback, glyphs, metadata, projects, search, similarity, v1
 from app.schemas import HealthResponse
 from app.seed import seed_cursive_if_missing, seed_demo_if_empty, seed_fonts_if_missing, seed_japanese_if_missing
 from app.services.embedding_service import EmbeddingService
@@ -60,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return HealthResponse(status="ok", database="ok", glyphs=count)
 
     app.include_router(compose.router, prefix=config.api_prefix)
+    app.include_router(v1.router, prefix=config.api_prefix)
     app.include_router(glyphs.router, prefix=config.api_prefix)
     app.include_router(search.router, prefix=config.api_prefix)
     app.include_router(metadata.router, prefix=config.api_prefix)

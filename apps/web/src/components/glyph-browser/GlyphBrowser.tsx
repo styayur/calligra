@@ -11,6 +11,7 @@ import { usesRegionalFonts, DEFAULT_POLICY, candidateCompatible, type CandidateP
 import { textCharacters } from '../../lib/identity'
 import { packedGlyphs, installedPacks, privateGlyphs, PRIVATE_DATASET } from '../../lib/privateLibrary'
 import { historicalSample } from '../../api/historical'
+import { SourceStudy, VariantLinks } from './SourceStudy'
 
 function initialSearchPolicy(project?: CandidatePolicy): CandidatePolicy {
   if (!project) return DEFAULT_POLICY
@@ -28,6 +29,9 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
   const [dataset, setDataset] = useState('')
   const [calligrapher, setCalligrapher] = useState('')
   const [results, setResults] = useState<Glyph[]>([])
+  const [study, setStudy] = useState<Glyph[]>([])
+  const toggleStudy = (glyph: Glyph) => setStudy((prev) => prev.some((item) => item.id === glyph.id)
+    ? prev.filter((item) => item.id !== glyph.id) : [...prev.slice(-1), glyph])
   const [meta, setMeta] = useState<MetadataResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -57,30 +61,44 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
   useEffect(() => {
     if (!visible) return
     let active = true
+    const controller = new AbortController()
     setLoading(true)
     const timer = setTimeout(async () => {
       const term = query.trim()
       const effectiveStyle = regional ? '' : style
+      const exact = textCharacters(term).length === 1
+      const matches = (glyph: Glyph) => (!term || glyph.character === term ||
+        [glyph.source.work, glyph.source.calligrapher, glyph.source.style, glyph.source.period].some((value) => value?.includes(term))) &&
+        (!effectiveStyle || glyph.source.style === effectiveStyle) &&
+        (!calligrapher || glyph.source.calligrapher === calligrapher)
       const fontOnly = Boolean(policy.font_id)
       const fontPolicy = { ...policy, dataset: dataset || undefined, vertical: regional && vertical }
       if (dataset === 'Japanese Coverage Fonts' || dataset === 'Korean Coverage Fonts') fontPolicy.allow_font_fallback = true
       const [library, fonts, historical, local] = await Promise.allSettled([
         fontOnly || dataset === PRIVATE_DATASET || packNames.includes(dataset)
           ? Promise.resolve({ items: [], total: 0 })
-          : searchGlyphs({ q: term, style: effectiveStyle, dataset, calligrapher, limit, ...policy, writing_tradition: policy.mode === 'cross-tradition' ? undefined : policy.writing_tradition }),
+          : (async () => {
+              const items: Glyph[] = []
+              let total = 0
+              for (let offset = 0; offset < limit && !controller.signal.aborted; offset += 200) {
+                const response = await searchGlyphs({ q: term, style: effectiveStyle, dataset, calligrapher,
+                  limit: Math.min(200, limit - offset), offset, ...policy,
+                  writing_tradition: policy.mode === 'cross-tradition' ? undefined : policy.writing_tradition })
+                items.push(...response.items)
+                total = response.total
+                if (items.length >= total || !response.items.length) break
+              }
+              return { items, total }
+            })(),
         textCharacters(term).length === 1
           ? fontGlyphs(term, effectiveStyle, calligrapher, fontPolicy)
           : Promise.resolve([]),
         fontOnly ? Promise.resolve([]) : historicalSample().then((items) => items.filter((g) => (!term || g.character === term || g.source.work?.includes(term)) && (!dataset || g.source.dataset === dataset) && candidateCompatible(g, policy))),
         fontOnly ? Promise.resolve([]) : Promise.all([
-          !dataset || dataset === PRIVATE_DATASET ? privateGlyphs(undefined, policy) : Promise.resolve([]),
-          dataset === PRIVATE_DATASET ? Promise.resolve([]) : packedGlyphs(undefined, { ...policy, dataset: dataset || undefined }),
-        ]).then((groups) => groups.flat()).then((items) =>
-          items.filter((glyph) => (!term || glyph.character === term ||
-            [glyph.source.work, glyph.source.calligrapher, glyph.source.style, glyph.source.period].some((value) => value?.includes(term))) &&
-            (!effectiveStyle || glyph.source.style === effectiveStyle) &&
-            (!calligrapher || glyph.source.calligrapher === calligrapher))
-        ),
+          !dataset || dataset === PRIVATE_DATASET ? privateGlyphs(undefined, policy).then((items) => items.filter(matches)) : Promise.resolve([]),
+          dataset === PRIVATE_DATASET ? Promise.resolve([]) : packedGlyphs(exact ? term : undefined, fontPolicy,
+            { limit: limit + 1, matches, signal: controller.signal }),
+        ]).then((groups) => groups.flat()),
       ])
       if (!active) return
       const generated = fonts.status === 'fulfilled' ? fonts.value : []
@@ -94,7 +112,8 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
             !generated.some((f) => f.character === g.character && f.source.work === g.source.work),
         ),
       ]
-      setResults(Array.from(new Map(items.filter((g) => fontOnly || candidateCompatible(g, fontPolicy)).map((g) => [g.variant?.id || g.id,g])).values()))
+      setResults(Array.from(new Map(items.filter((g) => fontOnly || candidateCompatible(g, fontPolicy))
+        .map((g) => [JSON.stringify([g.source.dataset, g.source.source_checksum, g.variant?.id || g.id, g.asset.checksum]), g])).values()))
       setTotal(Math.max(privateItems.length, library.status === 'fulfilled' ? library.value.total : 0))
       setMessage(
         library.status === 'rejected'
@@ -109,6 +128,7 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
     }, 200)
     return () => {
       active = false
+      controller.abort()
       clearTimeout(timer)
     }
   }, [query, style, dataset, calligrapher, limit, retry, policy, visible, packNames, regional, vertical])
@@ -129,6 +149,8 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
           placeholder={policy.writing_tradition === 'Korean' ? uiText("韩文、汉字、书家或作品") : regional ? uiText("汉字、假名、书家或作品") : uiText("汉字、书家或作品")}
         />
       </div>
+      <VariantLinks query={query.trim()} search={(value) => { setQuery(value); setLimit(40) }} />
+      <SourceStudy items={study} remove={toggleStudy} />
       <div className="field-grid">
         <label>{uiText("来源类型 / Source type")}<select aria-label="Source type" value={policy.provenance_type || ''} onChange={(e) => setPolicy({ ...policy, provenance_type: e.target.value || undefined, font_id: e.target.value === 'font' ? policy.font_id : undefined })}><option value="">{uiText("全部 / All")}</option><option value="font">{uiText("字体 / Font")}</option><option value="original">{uiText("原帖 / Historical original")}</option><option value="fallback">{uiText("结构 / Structural fallback")}</option></select></label>
       </div>
@@ -199,8 +221,8 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
           )}
           <div className="glyph-grid">
             {results.map((glyph) => (
+              <div key={glyph.id} className="glyph-result">
               <button
-                key={glyph.id}
                 className="glyph-card"
                 draggable
                 onClick={() => addGlyph(glyph)}
@@ -225,11 +247,15 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
                   · {glyph.source.license || uiText("授权未标注")}
                 </small>
               </button>
+              <button className="compare-glyph" aria-pressed={study.some((item) => item.id === glyph.id)}
+                onClick={() => toggleStudy(glyph)}>{study.some((item) => item.id === glyph.id)
+                  ? uiText("移出比较") : uiText("加入比较")}</button>
+              </div>
             ))}
           </div>
           {total > limit && (
             <button className="load-more" onClick={() => setLimit(limit + 40)}>
-              {uiText("加载更多（共")} {total} {uiText("个）")}
+              {uiText("加载更多")}
             </button>
           )}
         </>

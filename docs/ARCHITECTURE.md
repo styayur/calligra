@@ -138,6 +138,16 @@ Calligraphy Studio is a multi-surface product with one shared project model.
 
 ## Extension rules
 
+The [local v1 contract](EXTENSIONS.md) adds versioned discovery and portable
+artwork endpoints, plus a data-only adapter that feeds the existing importer.
+It preserves Project v2, IndexedDB schema 2 and existing API paths.
+The [historical pack pipeline](CORPUS.md) uses the same chunks in the
+browser and local Python service. Exact character queries use IndexedDB cursors
+and stop after the requested page. Personal-only backups omit re-installable packs.
+The Unihan lookup remains separate from editorial substitutions.
+See [optical placement measurements](visual-profiles.md) and the
+[historical OCR evaluation](HISTORICAL_OCR.md) for the scope of development results.
+
 - New glyph providers identify source/license/checksum and return the shared Glyph model.
 - New visual features require a feature version and cache-invalidation strategy.
 - New export fields require manifest/schema documentation.

@@ -1,12 +1,11 @@
 import { uiText } from "../../i18n"
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   initialCandidates,
   resolveCharacters,
   type CandidateSource,
 } from '../../api/candidates'
-import { getVisualProfile } from '../../lib/featureCache'
-import { selectSequence, type ProfileCandidate } from '../../lib/beam'
+import { profileCandidates, referenceContext, selectSequence } from '../../lib/beam'
 import {
   FEATURE_VERSION,
   harmonyScore,
@@ -14,9 +13,12 @@ import {
   type VisualProfile,
 } from '../../lib/visual'
 import {
+  balanceRollPage,
   paginateRoll,
   renderRollPage,
   rollArtwork,
+  rollGrid,
+  startsTrack,
   zipFiles,
   type RollOptions,
   type RollPage,
@@ -56,22 +58,30 @@ function PagePreview({
   page,
   options,
   number,
+  rendered,
 }: {
   page: RollPage
   options: RollOptions
   number: number
+  rendered: Map<RollPage, HTMLCanvasElement>
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     [error, setError] = useState('')
-  useEffect(() => {
+  useLayoutEffect(() => {
     const controller = new AbortController()
     setError('')
-    if (canvas.current)
-      void renderRollPage(page, options, canvas.current, 1, controller.signal).catch((e) => {
+    const target = canvas.current
+    if (target)
+      void renderRollPage(page, options, target, 1, controller.signal).then(() => {
+        if (!controller.signal.aborted) rendered.set(page, target)
+      }).catch((e) => {
         if (!controller.signal.aborted) setError(String(e))
       })
-    return () => controller.abort()
-  }, [page, options])
+    return () => {
+      controller.abort()
+      rendered.delete(page)
+    }
+  }, [page, options, rendered])
   return (
     <figure className="roll-page">
       <canvas ref={canvas} aria-label={uiText("长卷第 {{v0}} 页", { v0: number })} />
@@ -105,6 +115,7 @@ export function LongRoll({ active }: { active: boolean }) {
     [scroll, setScroll] = useState(0),
     [viewport, setViewport] = useState(800)
   const controller = useRef<AbortController | null>(null),
+    rendered = useRef(new Map<RollPage, HTMLCanvasElement>()),
     scroller = useRef<HTMLDivElement>(null),
     textInput = useRef<HTMLTextAreaElement>(null)
   const changeText = (value: string) => {
@@ -154,35 +165,28 @@ export function LongRoll({ active }: { active: boolean }) {
         characters,
         async (character) => {
           if (isLacuna(character)) return []
-          const page = await initialCandidates(character, source, usesRegionalFonts(policy.writing_tradition) ? '' : style, 8, abort.signal, { ...policy, vertical })
+          const page = await initialCandidates(character, source, usesRegionalFonts(policy.writing_tradition) || policy.dataset ? '' : style, 8, abort.signal, { ...policy, vertical })
           if (page.warning) warnings.add(page.warning)
-          const items: ProfileCandidate[] = []
-          for (const g of page.items.slice(0, 8)) {
-            abort.signal.throwIfAborted()
-            try {
-              const profile = await getVisualProfile(g)
-              if (profile.empty) continue
-              byId.set(g.id, g)
-              profileById.set(g.id, profile)
-              items.push({ id: g.id, character, profile, glyph: g })
-            } catch {
-              warnings.add(uiText("「{{v0}}」部分候选无法分析", { v0: character }))
-            }
+          const items = await profileCandidates(character, page.items.slice(0, 8), abort.signal,
+            () => warnings.add(uiText("「{{v0}}」部分候选无法分析", { v0: character })))
+          for (const item of items) {
+            byId.set(item.id, item.glyph!)
+            profileById.set(item.id, item.profile)
           }
           return items
         },
         (done, total) => setStatus(uiText("准备字形与特征 {{v0}}/{{v1}} 个不同字", { v0: done, v1: total })),
         abort.signal,
       )
-      // Fixed representative context, independent of beam paths, deterministic across runs.
-      const context = [...candidates.values()]
-        .filter((c) => c.length)
-        .slice(0, 24)
-        .map((c) => c[0].profile)
+      const context = referenceContext(characters, candidates)
+      const lineStarts = new Set(pages.flatMap((page) =>
+        page.slots.filter((slot) => startsTrack(slot, vertical)).map((slot) => slot.index)))
       const chosen = await selectSequence(characters, candidates, context, {
         width: beam,
         variation,
         policy,
+        lineStarts,
+        flow: { vertical, intensity: 1 },
         signal: abort.signal,
         progress: (done) => setStatus(uiText("自动选字 {{v0}}/{{v1}}", { v0: done, v1: characters.length })),
       })
@@ -191,16 +195,17 @@ export function LongRoll({ active }: { active: boolean }) {
       const recovery = new Map<string, RestorationCandidate | undefined>()
       const tradition: Tradition = policy.writing_tradition === 'Japanese' || policy.writing_tradition === 'Korean'
         ? policy.writing_tradition : 'Chinese'
-      const anchor = [...byId.values()].find((glyph) => glyph.provenance.type === 'original')?.source
-      for (const page of pages)
+      const anchorId = chosen.find((id) => id && byId.get(id)?.provenance.type === 'original')
+      const anchor = anchorId ? byId.get(anchorId)?.source : undefined
+      for (const page of pages) {
+        const grid = rollGrid(page, options, pages.length === 1)
         for (const slot of page.slots) {
           const id = chosen[slot.index]
           if (!id) {
             abort.signal.throwIfAborted()
             if (slot.start !== undefined && slot.end !== undefined) {
               const record = { start: slot.start, end: slot.end, text: slot.character, tradition,
-                x: 48 + (slot.column + .5) * 704 / columns, y: 50 + (slot.row + .5) * 980 / rows,
-                size: .86 * Math.min(704 / columns, 980 / rows) }
+                ...grid.center(slot), size: .86 * grid.size }
               if (!recovery.has(slot.character) && !isLacuna(slot.character)) {
                 const ranked = await restorationCandidates(text, record, { ...policy, vertical }, anchor)
                 recovery.set(slot.character, ranked.find((candidate) => candidate.automatic))
@@ -223,6 +228,8 @@ export function LongRoll({ active }: { active: boolean }) {
           slot.cost = neighbors.length ? profileCost(profileById.get(id)!, neighbors) : null
           if (slot.cost !== null) costs.push(slot.cost)
         }
+        balanceRollPage(page, grid, profileById, vertical)
+      }
       abort.signal.throwIfAborted()
       setResult({
         pages,
@@ -269,12 +276,15 @@ export function LongRoll({ active }: { active: boolean }) {
       const selectedGlyphs = result.pages.flatMap((p) => p.slots.flatMap((s) => s.glyph ? [s.glyph] : []))
       assertExportRights(selectedGlyphs, { commercialOnly: result.policy.commercial_only })
       const files: { name: string; data: Uint8Array }[] = [],
-        canvas = document.createElement('canvas'),
+        scratch = document.createElement('canvas'),
         encoder = new TextEncoder()
       for (let i = 0; i < result.pages.length; i++) {
         abort.signal.throwIfAborted()
         setStatus(uiText("导出第 {{v0}}/{{v1}} 页…", { v0: i + 1, v1: result.pages.length }))
-        await renderRollPage(result.pages[i], result.options, canvas, 1, abort.signal)
+        // The mounted preview is already the full 800×1100 image. Encode
+        // those exact pixels and render only offscreen or unfinished pages.
+        const canvas = rendered.current.get(result.pages[i]) ?? scratch
+        if (canvas === scratch) await renderRollPage(result.pages[i], result.options, canvas, 1, abort.signal)
         const blob = await new Promise<Blob>((resolve, reject) =>
           canvas.toBlob(
             (b) => (b ? resolve(b) : reject(new Error(uiText("页面导出失败")))),
@@ -315,7 +325,7 @@ export function LongRoll({ active }: { active: boolean }) {
           restoration: p.restorations,
           flowCosts: p.flowCosts,
           slots: p.slots.map((s) => ({
-            ...s, glyph: s.glyph?.id || null, position: p.measured ? s.glyph?.transform : undefined,
+            ...s, glyph: s.glyph?.id || null, position: p.measured ? s.glyph?.transform : s.position,
           })),
         })),
       }
@@ -587,7 +597,7 @@ export function LongRoll({ active }: { active: boolean }) {
                   width: '100%',
                 }}
               >
-                <PagePreview page={page} options={result.options} number={first + i + 1} />
+                <PagePreview page={page} options={result.options} number={first + i + 1} rendered={rendered.current} />
               </div>
             ))}
           </div>

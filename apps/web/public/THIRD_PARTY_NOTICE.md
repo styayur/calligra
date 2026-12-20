@@ -130,12 +130,12 @@ Licence: **Old-MIT**. Source: https://github.com/harfbuzz/harfbuzz.
 Bundled text: `licenses/HarfBuzz-COPYING.txt` (SHA-256 `ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64`).
 
 
-## Unicode Character Database layout properties · 18.0.0
+## Unicode Character Database layout and variant properties · 18.0.0
 
 Licence: **Unicode-3.0**. Source: https://www.unicode.org/Public/18.0.0/ucd/.
 
 Bundled text: `licenses/Unicode-3.0.txt` (SHA-256 `e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96`).
-Vertical_Orientation lookup generated from the official UCD. The line breaking data used by the locked @cto.af/linebreak dependency is covered by the Unicode data licence.
+Vertical_Orientation and selected Unihan_Variants properties generated from the official UCD. The line breaking data used by the locked @cto.af/linebreak dependency is covered by the Unicode data licence.
 
 ## AndroidX / Kotlin / Cordova native dependencies
 
