@@ -137,12 +137,15 @@ input[type='checkbox'] {
   right: 0;
   top: calc(100% + 14px);
   width: 264px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: white;
   border: 1px solid #dde3dd;
   border-radius: 10px;
   box-shadow: 0 12px 40px #1c33221a;
   padding: 16px;
-  z-index: 50;
+  z-index: 70;
 }
 .menu-popover button {
   display: block;
@@ -738,7 +741,7 @@ input[type='checkbox'] {
     display: none;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (max-height: 540px) {
   .studio-header {
     height: 66px;
     gap: 7px;
@@ -1216,7 +1219,13 @@ input[type='checkbox'] {
 }
 .menu-popover a:hover { background: #f0f3ef; }
 .glyph-card img { object-fit: contain; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (max-height: 540px) {
+  .menu-popover, .export-popover {
+    position: fixed;
+    top: 56px;
+    right: 8px;
+    max-width: calc(100vw - 16px);
+  }
   .brand-name { display: none; }
   .studio-header { height: auto; min-height: 56px; }
 }
@@ -1241,3 +1250,51 @@ input[type='checkbox'] {
 .android-updates::backdrop { background: #17211da6; }
 .android-updates h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
 .release-notes { white-space: pre-wrap; max-height: 18rem; overflow: auto; overflow-wrap: anywhere; }
+
+/* In a short landscape viewport, controls beside the paper leave room for the full sheet. */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1100px) {
+  .studio-header { min-height: 44px; padding: 0 8px; }
+  .studio-header .toolbar-status:not(:empty) {
+    position: static;
+    max-width: 30vw;
+    max-height: 40px;
+    overflow: auto;
+    padding: 2px;
+    border: 0;
+    box-shadow: none;
+  }
+  .mode-switch {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 8px;
+    align-items: center;
+  }
+  .mode-switch > * { flex-shrink: 0; }
+  .mode-switch button { padding: 6px 8px; }
+  .mobile-nav button { height: 34px; }
+  .mobile-canvas .canvas-column {
+    display: grid;
+    grid-template-columns: min(32vw, 214px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .paper-grid { grid-area: 1 / 2 / -1 / 3; }
+  .canvas-toolbar { gap: 6px; padding: 0 8px; height: 40px; justify-content: space-between; }
+  .dimension { margin-left: 2px; }
+  .paper-swatches { margin-left: 0; }
+  .work-harmony { overflow: auto; padding: 6px 8px; }
+  .character-strip, .canvas-footer {
+    grid-row: 3;
+    padding: 4px 8px;
+    gap: 6px;
+    height: 64px;
+  }
+  .mobile-canvas .inspector {
+    position: static;
+    width: min(34vw, 250px);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .inspector-heading { padding: 4px 12px; }
+  .empty-character { font-size: 30px; }
+  .canvas-empty p { margin: 4px 0; }
+}
