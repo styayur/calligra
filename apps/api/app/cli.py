@@ -210,7 +210,7 @@ def build_parser() -> argparse.ArgumentParser:
     lmdb_parser.set_defaults(func=import_lmdb)
 
     pack = subparsers.add_parser("import-pack-v1")
-    pack.add_argument("files", nargs="+", type=Path)
+    pack.add_argument("files", nargs="+", type=Path, help="Indexed pack directories or explicit local chunks")
     pack.add_argument("--rights-confirmed", action="store_true")
     pack.add_argument("--db-url")
     pack.add_argument("--assets-dir")

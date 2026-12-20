@@ -1,5 +1,5 @@
 import { uiText } from "../i18n"
-import { openScan } from './extraction'
+import { imageDimensions } from './extraction'
 import { sha256 } from './fontShaper'
 import { textCharacters } from './identity'
 import { validateProject } from './project'
@@ -19,12 +19,18 @@ export interface PackedGlyph extends Glyph {
 }
 
 /** An index is an integrity receipt. The user still verifies the publisher and rights. */
-export async function* readGlyphChunks(files: File[]) {
+export async function* readGlyphChunks(files: File[], options: {
+  installed?: (pack: GlyphPack, digest: string, count: number) => Promise<number | undefined>
+  signal?: AbortSignal
+} = {}) {
   const invalid = () => new Error(uiText("字库索引与分包不符"))
   const byName = new Map(files.map((file) => [file.name, file]))
   const index = byName.get('index.json')
   if (!index || files.length === 1) {
-    for (const file of files) yield await parseGlyphPack(file)
+    for (const file of files) {
+      if (options.signal?.aborted) return
+      yield { ...await parseGlyphPack(file), digest: undefined, unchanged: false }
+    }
     return
   }
   if (byName.size !== files.length || index.size > 2 * 1024 * 1024) throw invalid()
@@ -32,6 +38,7 @@ export async function* readGlyphChunks(files: File[]) {
   if (receipt?.schema_version !== 1 || !Array.isArray(receipt.chunks) ||
       receipt.chunks.length !== files.length - 1) throw invalid()
   byName.delete(index.name)
+  const ordered: File[] = []
   let total = 0
   for (const chunk of receipt.chunks) {
     const file = byName.get(chunk?.file)
@@ -39,17 +46,26 @@ export async function* readGlyphChunks(files: File[]) {
         !Number.isInteger(chunk.count) || chunk.count < 1 || chunk.count > 256 ||
         !/^[0-9a-f]{64}$/.test(chunk.sha256)) throw invalid()
     total += chunk.count
+    ordered.push(file)
     byName.delete(file.name)
   }
   if (total !== receipt.count) throw invalid()
-  for (const chunk of receipt.chunks) {
-    const file = files.find((input) => input.name === chunk.file)!
+  for (const [i, file] of ordered.entries()) {
+    if (options.signal?.aborted) return
+    const chunk = receipt.chunks[i]
     if (await sha256(await file.arrayBuffer()) !== chunk.sha256) throw invalid()
+    // Never trust receipts supplied by the picker. Only skip decoding when the
+    // verified bytes were already committed in this local database.
+    const count = await options.installed?.(receipt, chunk.sha256, chunk.count)
+    if (count !== undefined) {
+      yield { pack: { ...receipt, count }, glyphs: [] as PackedGlyph[], unchanged: true, digest: chunk.sha256 as string }
+      continue
+    }
     const parsed = await parseGlyphPack(file)
     const { pack, glyphs } = parsed
     if (pack.id !== receipt.id || pack.version !== receipt.version || pack.name !== receipt.name ||
         pack.source !== receipt.source || glyphs.length !== chunk.count) throw invalid()
-    yield parsed
+    yield { ...parsed, digest: chunk.sha256 as string, unchanged: false }
   }
 }
 
@@ -72,7 +88,7 @@ export async function parseGlyphPack(file: File): Promise<{ pack: GlyphPack; gly
     })),
   })
   const glyphs = new Map<string, PackedGlyph>()
-  for (const glyph of project.glyphs) {
+  const verify = async (glyph: typeof project.glyphs[number]): Promise<PackedGlyph> => {
     const license = glyph.source.license?.trim().toUpperCase().replace(/[\s_-]+/g, '-') || ''
     const cc = glyph.source.license_url?.toLowerCase().match(/creativecommons\.org\/licenses\/([a-z-]+)\/([0-9.]+)/)
     if (license.startsWith('CC-BY')) glyph.source.license = license
@@ -93,20 +109,35 @@ export async function parseGlyphPack(file: File): Promise<{ pack: GlyphPack; gly
         (glyph.source.source_uri && !/^https?:\/\//i.test(glyph.source.source_uri)))
       throw new Error(uiText("每个字形需要单字、PNG、来源、授权和校验值"))
     const decoded = atob(glyph.asset.url.split(',')[1])
-    const bytes = Uint8Array.from(decoded, (value) => value.charCodeAt(0))
+    const bytes = new Uint8Array(decoded.length)
+    for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i)
+    const size = imageDimensions(bytes)
+    if (!size || bytes[0] !== 137 || decoded.length > 16 * 1024 * 1024 ||
+        !size[0] || !size[1] || Math.max(...size) > 8192 || size[0] * size[1] > 16_000_000 ||
+        size[0] !== glyph.asset.width || size[1] !== glyph.asset.height)
+      throw new Error(uiText("字形尺寸与清单不一致"))
     const hash = await sha256(bytes.buffer)
     if (hash !== glyph.asset.checksum) throw new Error(uiText("字形校验值不一致"))
-    const scan = await openScan(new File([bytes], 'glyph.png', { type: 'image/png' }))
-    if (scan.canvas.width !== glyph.asset.width || scan.canvas.height !== glyph.asset.height)
-      throw new Error(uiText("字形尺寸与清单不一致"))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    try {
+      if (bitmap.width !== size[0] || bitmap.height !== size[1])
+        throw new Error(uiText("字形尺寸与清单不一致"))
+    } finally { bitmap.close() }
     const key = JSON.stringify([pack.id, glyph.character, glyph.source.source_checksum, glyph.variant?.id, hash])
     const id = 'pack-' + await sha256(new TextEncoder().encode(key).buffer)
     const { glyph_id: _instance, ...record } = glyph
-    glyphs.set(id, {
+    return {
       ...record, id, packId: pack.id,
       source: { ...record.source, dataset: pack.name, source_collection: pack.source, dataset_version: pack.version },
       metadata: { ...record.metadata, pack_id: pack.id, history_unverified: true },
-    })
+    }
+  }
+  // Preserve input order. A large scan is decoded on its own on small devices.
+  for (let start = 0; start < project.glyphs.length;) {
+    const batch = project.glyphs.slice(start, start + 4)
+    if (batch.some(g => g.asset.width * g.asset.height > 1_000_000)) batch.length = 1
+    for (const record of await Promise.all(batch.map(verify))) glyphs.set(record.id, record)
+    start += batch.length
   }
   return { pack, glyphs: [...glyphs.values()] }
 }

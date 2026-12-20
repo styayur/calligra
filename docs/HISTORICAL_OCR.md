@@ -10,13 +10,65 @@ From the repository root, using Python 3.12, install the optional runtime and do
 
 ```sh
 python -m pip install -r apps/api/requirements-companion.txt -r apps/api/requirements-historical-ocr.txt
-python scripts/fetch_historical_ocr.py --models work/ocr-models koten_ja hanmun_ko ppocr_zh
+python scripts/fetch_historical_ocr.py --models work/ocr-models koten_ja hanmun_ko ppocr_zh ppv5_srv_zh
 python apps/api/launch_companion.py --ocr-model-dir work/ocr-models --origin http://127.0.0.1:5178
 ```
 
 Use the exact origin serving your [local Web build](PWA_COMPANION.md). In Materials, open a scan, select the writing tradition, mark one glyph per crop and open the recognition controls. Enter the local connection code and select the historical material type. Each run skips labelled boxes and connected kana. Review the suggested text alongside the original. Accept, correct or type it, then move to the next unreviewed glyph. Only confirmed text is saved. A saved recognition record retains the engine, model and alphabet digests, original suggestion, score and whether the confirmed transcription differs. A null suggestion requires manual entry. Changing a crop discards its prediction.
 
 The authenticated loopback `POST /api/workbench/scan-recognition` accepts the profile ID as `language` and a `crops` list of 1–200 base64 PNGs, at most 384 pixels per side and 32 MiB per request. The existing Tesseract IDs remain valid. The Companion checks each historical model and alphabet against [pinned SHA-256 values](../apps/api/app/services/historical_ocr.py) before inference. It loads local files only. All acquisition URLs and notice digests are in the [download script](../scripts/fetch_historical_ocr.py).
+
+## Vertical scrolls and brush recognition in 0.12 development
+
+For an upright landscape scan, choose vertical writing from right to left, then **Locate scroll columns**. Start with dark ink on paper. Auto assumes dark ink for this tool. Choose light ink explicitly for reversed scans. The locator suppresses many vermilion seals in the red channel, estimates column spacing from the autocorrelation of projected ink, and divides each column at low-ink rows using dynamic programming. It samples the long side at up to 2,000 pixels. Mixed column sizes, illustrations, continuous strokes and very small text can produce missing or extra boxes. The projection and local contrast tools remain available.
+
+Each scroll section starts with at most 100 boxes in approximate reading order. Switching sections keeps edits in memory. Recognition and saving affect the selected section only. Check the original crop, use **Accept and continue** for a correct suggestion, or type the reading and press Enter to advance. Save each section before leaving Materials. Unconfirmed boxes are omitted. On a large scan the initial whole-page crop may exceed the single-glyph preview limit. Run the locator before previewing individual characters.
+
+In Chinese historical mode the recognition model selector lists available profiles. The existing `ppocr_zh` remains the default where installed. Its 16.5 MB weights also enable `ppocr_ink_zh` with no second download. The optional `ppv5_srv_zh` uses 84.5 MB of weights and runs on the same local CPU. Both brush profiles normalize the red channel and apply stronger contrast. They accept a single Han character at 85 and 75 points respectively. Choose the larger model for more suggestions on the tested scrolls. The conservative mobile profile dropped many low-resolution glyphs. Compare traditional forms against the scan even at high scores.
+
+### Evaluation of the two scrolls
+
+The [Lanting preface](../tests/fixtures/historical-page/lanting-manifest.json) was a development page. The separate [Cold Food Observance](../tests/fixtures/historical-page/hanshi-manifest.json) by Su Shi was held out from model selection and locator tuning. We fixed its 50 boxes before running either algorithm. They follow the first six columns through 殊, counting written glyphs once at repetition marks. Small characters and clipped edges remain. Readings were checked visually against the [National Palace Museum catalogue, Taipei, CC BY 4.0](https://digitalarchive.npm.gov.tw/Collection/Detail?dep=P&id=14714). The [2007 Commons scan](https://commons.wikimedia.org/wiki/File:Su_Shi-_Huangzhou_hanshi_tie.jpg) is marked PD-Art. Check local reproduction rights. Only coordinates and readings are supplied. All reference labels still need independent human review.
+
+Chromium on Windows, default ink settings. Each row reports one-to-one matches at IoU ≥ 0.5, assigning the largest overlaps first. The equal-budget column limits the scroll method to its first 50 proposals. The other scroll column uses every section. Both pages are partially annotated, so unmatched proposals cannot measure false positives.
+
+| Page | Labels | Local contrast, 50 proposals | Scroll, first 50 | Scroll, all | Section sizes |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Lanting, 4513 × 1480 | 97 | 9 | 15 | 92 | 100, 100, 100, 22 |
+| Cold Food, 2090 × 295 | 50 | 5 | 20 | 20 | 100, 50 |
+
+Every triplet below gives **exact / wrong / abstained**. The first four rows use reference boxes. The last two use the browser's matched proposals cropped from the original scans with Pillow. Misses appear separately and count against end-to-end accuracy. The three profiles reuse the same observations.
+
+| Page and crop source | Missed | Original mobile | Brush mobile | Brush server |
+| --- | ---: | ---: | ---: | ---: |
+| Wang heading, reference | 0 | 0 / 0 / 3 | 0 / 0 / 3 | 0 / 0 / 3 |
+| 快雪時晴帖, reference | 0 | 9 / 2 / 10 | 8 / 1 / 12 | 13 / 2 / 6 |
+| Lanting, reference | 0 | 67 / 4 / 26 | 73 / 2 / 22 | 74 / 4 / 19 |
+| Cold Food, reference | 0 | 18 / 5 / 27 | 13 / 2 / 35 | 20 / 2 / 28 |
+| Lanting, automatic | 5 | 68 / 5 / 19 | 71 / 1 / 20 | 72 / 4 / 16 |
+| Cold Food, automatic | 30 | 5 / 1 / 14 | 1 / 1 / 18 | 9 / 2 / 9 |
+
+On the held-out page the server profile returned 20 correct suggestions out of 22 on reference crops (90.9% of suggestions, 40% of labels). Automatic localization plus that model recovered 9/50 (18%). The long descending strokes and low-resolution boxes remain difficult. The high result on Lanting (72/97 end to end) should not be generalized to other hands or scans.
+
+### Training overlap and reproducibility
+
+The [scroll evaluator](../scripts/evaluate_scroll_ocr.py) pins scan digests, checks for repeated scan or encoded crop digests across all four Chinese groups and emits per-box assignments, predictions and model digests. No duplicates were found across these groups. This check detects identical inputs only. It cannot identify resized copies or reconstruct upstream training sets.
+
+| Model family | Overlap audit |
+| --- | --- |
+| PP-OCRv5 | The [mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec) and [server](https://huggingface.co/PaddlePaddle/PP-OCRv5_server_rec_onnx) cards report ancient-text and handwriting evaluation. Neither supplied an image-level training manifest for comparison. Public scans of both scrolls predate these weights. Exposure to either work is unknown. |
+| NDL Kotenseki OCR-Lite | The [Lite implementation](https://github.com/ndl-lab/ndlkotenocr-lite/blob/master/README.md) uses PARSeq. The [NDL research report](https://lab.ndl.go.jp/data_set/r4_koten/) describes CODH-derived synthetic lines in the related TrOCR project. It does not establish exact PARSeq training membership. Treat all CODH scores as possible source overlap. |
+| Old Hangul OCR | The [training credits](https://github.com/ysjbserver/old-hangul-OCR/blob/2a9257c9437aaf5109af1e3af82777a408b7dc58/README.md) identify corpora but leave individual page membership unresolved. The National Library periodical subset is later than the two test works. Korean Wikisource and AI Hub overlap remains unknown. |
+
+After installing the API, optional runtime, Playwright and Chromium, serve the offline build at the stated loopback origin. Prepare the regional images with `python scripts/build_regional_packs.py --fetch`. The commands below use the pinned model installation above.
+
+```sh
+python scripts/lanting_provider.py --fetch
+python scripts/evaluate_scroll_ocr.py --url http://127.0.0.1:5178 --models work/ocr-models --fetch-hanshi --output work/scroll-ocr.json
+python scripts/test_historical_ocr_browser.py --url http://127.0.0.1:5178 --models work/ocr-models --eonhae work/eonhae.jpg --snow work/snow.jpg --brush
+```
+
+Use `--profiles ppocr_zh ppocr_ink_zh` to run the evaluator with only mobile weights. The browser check with `--brush` confirmed and reopened 16 crops across five profiles, including repeated controls. It checks editing and persistence independently of recognition accuracy.
 
 ## Routing by material
 
@@ -29,7 +81,7 @@ The authenticated loopback `POST /api/workbench/scan-recognition` accepts the pr
 | Cursive handwriting | Review connected marks, split or merge boxes, and confirm the sequence manually. | Kraken/eScriptorium with a verified model for the source, or primary-source benchmarks such as CalligraphicOCR. |
 | Korean | Use Tesseract `kor` for modern printed Hangul. The experimental `hanmun_ko` route accepts Hanja or one Hangul block, including supported historical jamo sequences. | The upstream model targets 19th–20th century print. Earlier examples are exploratory. |
 
-All historical routes use grayscale contrast adjustment, polarity estimation and a white margin. Chinese CTC output must collapse to a single Han symbol. Korean scoring uses the weakest classifier decision across script and glyph or jamo components. Both routes require 65/100. Japanese scoring takes the lower of the average winning token score and the winning count divided by the larger of eight or the decoded length. It requires 80/100. These scores express model decisions and agreement within one crop. They have no calibration as probabilities of correctness. A repeated crop contributes one observation.
+All historical routes use single-channel contrast adjustment, polarity estimation and a white margin. Chinese CTC output must collapse to a single Han symbol. Korean scoring uses the weakest classifier decision across script and glyph or jamo components. The original Chinese and Korean routes require 65/100. Japanese scoring takes the lower of the average winning token score and the winning count divided by the larger of eight or the decoded length. It requires 80/100. These scores express model decisions and agreement within one crop. They have no calibration as probabilities of correctness. A repeated crop contributes one observation.
 
 ## Historical crop evaluation in development
 
@@ -73,6 +125,7 @@ python scripts/test_historical_ocr_browser.py --url http://127.0.0.1:5178 --mode
 | [NDL Kotenseki OCR-Lite](https://github.com/ndl-lab/ndlkotenocr-lite/tree/008c09838cfefec8fdcac72982d5d54a5051aefc) | The optional route uses the 42,442,247-byte PARSeq ONNX file and its character table directly from the repository. | The [National Diet Library release](https://lab.ndl.go.jp/news/2024/2024-11-26/) identifies CC BY 4.0 for the software distribution. No separate weight-specific grant was found. Retain its notice and review training-source terms before any redistribution. |
 | [Kraken](https://github.com/mittagessen/kraken) and [eScriptorium](https://gitlab.com/scripta/escriptorium) | Local or self-hosted trainable layout, reading order and transcription. Model choice determines download size. Output formats include ALTO and PAGE XML. | Kraken code is Apache-2.0. Obtain each model's own licence and training-data record. No model was selected for bundling. |
 | [PP-OCRv5 mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec) | The optional route uses the 16,537,064-byte [ONNX conversion by Satoru Nakamura](https://huggingface.co/nakamura196/ppocrv5-mobile-web-onnx/tree/dc7e2271c00d961a4c0a38dcebe23beb735ba33e) and its dictionary. | Both PaddlePaddle Authors' model card and the conversion identify Apache-2.0. The converter cites upstream revision `682f205`. |
+| [PP-OCRv5 server](https://huggingface.co/PaddlePaddle/PP-OCRv5_server_rec_onnx/tree/b70df217f4fd99d14f970bad092cebe7d74cc4d1) | Official PaddlePaddle ONNX, 84,503,027 bytes. We checked the 18,383 entries in its YAML character table against the mobile JSON table in order. | The pinned model card identifies Apache-2.0. Keep the licence, both model cards and character table credits with the local files. |
 | [Old Hangul OCR](https://github.com/ysjbserver/old-hangul-OCR/tree/2a9257c9437aaf5109af1e3af82777a408b7dc58) | The optional route uses the 27,024,221-byte mixed Hanja/Hangul ONNX model and its alphabet. | Jin Yi (Aspere) publishes the code and weights under MIT. Preserve the supplied licence and training credits. The [source record](https://github.com/ysjbserver/old-hangul-OCR/blob/2a9257c9437aaf5109af1e3af82777a408b7dc58/README.md) names Korean Wikisource, National Library of Korea materials and MSIT/NIA AI Hub datasets 504, 71295, 234, 603 and 71294. AI Hub requires source acknowledgement. |
 | [Multi-Stage-KCR](https://github.com/RuiyangJu/Multi-Stage-KCR) | Whole-page detection, crops, classification, reading order and an optional network-based correction stage. Authors report separate real and synthetic metrics. | The stated CC BY-SA 4.0 terms cover the dataset. Review detector checkpoints, the Metom classifier and code independently. |
 

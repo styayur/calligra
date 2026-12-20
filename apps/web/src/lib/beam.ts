@@ -2,6 +2,7 @@ import { profileCost, type VisualProfile } from './visual'
 import type { Glyph } from '../types'
 import { candidateCompatible, candidateCost, fontFallbackPolicy, type CandidatePolicy, type CandidateWeights } from './candidatePolicy'
 import { transitionCost } from './opticalFlow'
+import { neighboringCrops, sourceCrop } from './inkGeometry'
 import { getVisualProfile } from './featureCache'
 export interface ProfileCandidate {
   id: string
@@ -10,6 +11,7 @@ export interface ProfileCandidate {
   glyph?: Glyph
   /** Already filtered by the run-specific policy in shaped text. */
   source?: Glyph['source']
+  original?: Glyph
 }
 export interface BeamOptions {
   width: number
@@ -64,17 +66,20 @@ interface State {
 
 function repetitionCost(candidate: ProfileCandidate, choices: ProfileCandidate[], repeats: ProfileCandidate[]) {
   if (!repeats.length) return 0
+  const checksum = (item: ProfileCandidate) => (item.glyph ?? item.original)?.asset.checksum
   const used = (item: ProfileCandidate, prior: ProfileCandidate) => item.id === prior.id ||
-    Boolean(item.glyph?.asset.checksum && item.glyph.asset.checksum === prior.glyph?.asset.checksum)
+    Boolean(checksum(item) && checksum(item) === checksum(prior))
   const count = repeats.filter((prior) => used(candidate, prior)).length
   if (!count) return 0
-  const glyph = candidate.glyph
+  const glyph = candidate.glyph ?? candidate.original
   // Prefer an unused occurrence from the same work before reusing a crop.
   // Do not reward switching fonts or datasets merely to avoid a repetition.
-  const alternate = glyph?.provenance.type === 'original' && glyph.source.work && choices.some((item) =>
-    item.glyph?.provenance.type === 'original' && item.glyph.source.dataset === glyph.source.dataset &&
-    item.glyph.source.work === glyph.source.work && item.glyph.source.style === glyph.source.style &&
-    !repeats.some((prior) => used(item, prior)))
+  const alternate = glyph?.provenance.type === 'original' && glyph.source.work && choices.some((item) => {
+    const other = item.glyph ?? item.original
+    return other?.provenance.type === 'original' && other.source.dataset === glyph.source.dataset &&
+      other.source.work === glyph.source.work && other.source.style === glyph.source.style &&
+      !repeats.some((prior) => used(item, prior))
+  })
   return count / repeats.length + (alternate ? 1 : 0)
 }
 /** Back-pointers; O(N·B·K) expansion; last 32 glyphs constrain repetition. */
@@ -95,6 +100,7 @@ export async function selectSequence(
   )
     throw new Error('Invalid beam options')
   const unary = new Map<string, number>()
+  const crops = new Map<string, ReturnType<typeof sourceCrop>>()
   const pair = new Map<string, Map<string, number>>()
   let beam: State[] = [{ cost: 0, candidate: null, parent: null, recent: [] }]
   for (let i = 0; i < characters.length; i++) {
@@ -108,7 +114,10 @@ export async function selectSequence(
       choices = available.filter((c) => c.glyph?.provenance.type === 'font' && candidateCompatible(c.glyph, fallback))
     }
     // Compute lazily so a long scroll stays cancellable during scoring.
-    for (const item of choices) if (!unary.has(item.id)) unary.set(item.id, profileCost(item.profile, context))
+    for (const item of choices) if (!unary.has(item.id)) {
+      unary.set(item.id, profileCost(item.profile, context))
+      if (options.flow?.intensity) crops.set(item.id, sourceCrop(item.glyph ?? item.original))
+    }
     if (pair.size >= 2048) pair.clear()
     const next: State[] = []
     for (const state of beam) {
@@ -129,19 +138,24 @@ export async function selectSequence(
       const cached = previous ? pair.get(previous.id) ?? new Map<string, number>() : undefined
       if (previous && cached) pair.set(previous.id, cached)
       for (const candidate of choices) {
-        let adjacent = 0
+        let visual = .65 * unary.get(candidate.id)!
         if (previous && cached) {
           if (!cached.has(candidate.id)) {
             const flow = options.flow
             const transition = flow ? flow.intensity * transitionCost(previous.profile, candidate.profile,
               flow.vertical, previous.glyph?.source ?? previous.source, candidate.glyph?.source ?? candidate.source) : 0
-            cached.set(candidate.id, profileCost(candidate.profile, [previous.profile]) + transition +
-              (options.adjacentCost?.(previous.profile, candidate.profile) || 0))
+            // Consecutive source impressions already carry the scribe's
+            // changes of scale and weight. Discount their visual mismatch
+            // without waiving policy, repetition or caller-supplied costs.
+            const continuity = flow && neighboringCrops(crops.get(previous.id), crops.get(candidate.id), flow.vertical)
+              ? .82 * flow.intensity : 0
+            const adjacent = profileCost(candidate.profile, [previous.profile]) + transition
+            cached.set(candidate.id, (visual + .35 * adjacent) * (1 - continuity) +
+              .35 * (options.adjacentCost?.(previous.profile, candidate.profile) || 0))
           }
-          adjacent = cached.get(candidate.id)!
+          visual = cached.get(candidate.id)!
         }
         const repetition = options.variation * repetitionCost(candidate, choices, repeats)
-        const visual = .65 * unary.get(candidate.id)! + .35 * adjacent
         next.push({
           cost: state.cost + (candidate.glyph
             ? candidateCost(candidate.glyph, visual, policy, neighbors, repetition, options.weights)

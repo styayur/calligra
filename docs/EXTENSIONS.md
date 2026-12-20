@@ -23,6 +23,7 @@ From the repository root, send one UTF-8 JSON object on standard input to `pytho
 ```jsonl
 {"tool":"find_variants_v1","arguments":{"character":"国"}}
 {"tool":"search_glyphs_v1","arguments":{"character":"君","provenance_type":"original","limit":5}}
+{"tool":"read_glyph_v1","arguments":{"glyph_id":"replace-with-id-from-search"}}
 {"tool":"create_artwork_v1","arguments":{"text":"君墓銘","writing_tradition":"Chinese","dataset":"北魏王君墓誌碑額墨拓本"}}
 ```
 
@@ -97,3 +98,26 @@ for record in provider.iter_records():
 ```
 
 Pass that provider to the existing `GlyphImporter.import_provider` to persist it. Only run adapters you have reviewed. Neither the browser nor server evaluates scripts from packs. No remote plugin loader is provided.
+
+## Reproduce an independent source import
+
+The [Lanting adapter](../scripts/lanting_provider.py) implements the same chunks protocol outside the service. It combines the [Commons scan](https://commons.wikimedia.org/wiki/File:LantingXu.jpg) with the [pinned local annotation](../tests/fixtures/historical-page/lanting-manifest.json). Check the source and local rights before confirming. This is a historical copy, with disputed attribution. The 97 hand-selected boxes have provisional readings. Only the first command retrieves an image. Reuse the cached image offline.
+
+```sh
+python scripts/lanting_provider.py --fetch --output work/lanting-example
+python scripts/lanting_provider.py
+cd apps/api
+python -m app.cli import-pack-v1 --rights-confirmed ../../work/lanting-example
+python -m app.cli import-pack-v1 --rights-confirmed ../../work/lanting-example
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In a fresh store the first pass imports 97 records with 73 labels. A repeat skips 97. Use these tool calls from the repository root, replacing the detail ID with an actual returned item ID. Expect 15 occurrences of 之 and a four-glyph project containing embedded PNGs.
+
+```jsonl
+{"tool":"search_glyphs_v1","arguments":{"character":"之","dataset":"蘭亭序（神龍本，古摹本）","limit":5}}
+{"tool":"read_glyph_v1","arguments":{"glyph_id":"replace-with-id-from-search"}}
+{"tool":"create_artwork_v1","arguments":{"text":"惠風和暢","writing_tradition":"Chinese","dataset":"蘭亭序（神龍本，古摹本）"}}
+```
+
+Since 0.12.0-rc.1 an argument to `import-pack-v1` may also be the **directory containing index.json**. The loader follows the listed parts only. It checks bounds, filenames, byte counts, SHA-256, collection headers and counts. Verify the index independently before import. Explicit single-file arguments keep their old semantics. An interruption may leave committed records. Rerun the same verified input to resume by occurrence ID.

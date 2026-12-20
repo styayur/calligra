@@ -94,6 +94,8 @@ jobs:
           python scripts/test_japanese_browser.py --url http://127.0.0.1:5178
           python scripts/test_extraction_browser.py --url http://127.0.0.1:5178
           python scripts/build_regional_packs.py --page wang-epitaph
+          python scripts/test_corpus_browser.py work/regional/wang-epitaph
+          python scripts/test_index_scale.py --rows 10000
           python scripts/test_source_study_browser.py --url http://127.0.0.1:5178 --screenshot work/source-study.png
           python scripts/test_historical_page_browser.py --url http://127.0.0.1:5178 --output work/historical-page.json
           python scripts/test_japanese_font_selection.py --url http://127.0.0.1:5178 --output work/japanese-fonts-web.json --screenshot work/japanese-font-selection.png

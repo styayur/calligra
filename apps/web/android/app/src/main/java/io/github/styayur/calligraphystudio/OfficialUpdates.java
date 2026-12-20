@@ -205,6 +205,12 @@ public class OfficialUpdates extends Plugin {
     }
 
     static int compareVersions(String left, String right) {
+        // The remote offer must always be a stable release. An installed RC
+        // is older than its final version, and newer than the previous stable.
+        if (right != null && right.matches("[0-9.]+-rc\\.[1-9][0-9]{0,7}")) {
+            int base = compareVersions(left, right.substring(0, right.lastIndexOf("-rc.")));
+            return base == 0 ? 1 : base;
+        }
         if (left == null || right == null || !VERSION.matcher(left).matches() || !VERSION.matcher(right).matches()) {
             throw new IllegalArgumentException("Only stable numeric semantic versions are supported");
         }

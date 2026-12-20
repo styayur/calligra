@@ -42,6 +42,27 @@ def test_script_and_agreement_rules():
     assert ocr._suggestion(ocr.PROFILES["koten_ja"], "は", .7999)["suggestion"] is None
 
 
+def test_brush_profiles_are_local_optional_and_preserve_existing_mobile():
+    mobile = ocr.PROFILES["ppocr_zh"]
+    ink = ocr.PROFILES["ppocr_ink_zh"]
+    server = ocr.PROFILES["ppv5_srv_zh"]
+    assert mobile.model == ink.model != server.model
+    assert mobile.alphabet == ink.alphabet == server.alphabet
+    for profile, threshold in ((mobile, 65), (ink, 85), (server, 75)):
+        assert ocr._suggestion(profile, "時", (threshold - 1) / 100)["suggestion"] is None
+        assert ocr._suggestion(profile, "時", threshold / 100)["suggestion"] == "時"
+        assert ocr._suggestion(profile, "時時", 1.0)["suggestion"] is None
+
+    red = Image.new("RGB", (64, 64), (220, 200, 180))
+    red.paste((220, 30, 10), (8, 4, 24, 60))
+    assert ocr._normalize(red) is not None
+    assert ocr._brush(red) is None
+    red.paste((25, 25, 25), (36, 8, 46, 56))
+    snapshot = red.tobytes()
+    assert ocr._brush(red).getextrema() == (0, 255)
+    assert red.tobytes() == snapshot
+
+
 def test_vertical_line_consensus_and_ctc():
     image = Image.new("L", (64, 64), "white")
 

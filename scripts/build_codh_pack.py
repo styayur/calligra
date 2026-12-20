@@ -17,8 +17,12 @@ from app.providers.codh import CODHKuzushijiProvider, CODH_ATTRIBUTION, CODH_LIC
 from app.utils.image_meta import sha256_file
 
 # Published work titles and occurrence counts from https://codh.rois.ac.jp/char-shape/book/.
-# Digests measured from the three official ZIPs, not publisher-signed checksums.
+# Digests measured from the official ZIPs. No publisher signature is implied.
 BOOKS = {
+    "200003076": ("好色一代男", 63959, "c9f708b136ed86e4b24fb824431e5969fcfeb0dca92b1ee0fb698bc1d19ff955"),
+    "200003967": ("おらが春", 11197, "bd764390f8a8a089ee7750b13d07ed2e7072131e37199e62585e056b5f7df02a"),
+    # Publisher table lists 38,572. The pinned coordinate CSV contains 38,565 rows.
+    "200004148": ("椿説弓張月", 38565, "bbde34eb7d5cc38be62262b46405b2dcb4329e0696557ab2da443ea664220793"),
     "200003803": ("源氏物語", 11132, "8bff12c5e246cffb837b769fafe3e1ee30062d946c6ad8b5ccfc0a4a20daa9f0"),
     "200014740": ("雨月物語", 44832, "ba9ca1cf827915ca3bdf33e5fd43dc4373a4b3e18e91e22fb9c15c69a3282aa6"),
     "200015779": ("浮世風呂", 60381, "8047355dfc968bb9b664c2c6e3c870567e0bdd9c98f4c286187b715307d4115c"),
@@ -116,6 +120,16 @@ def build(cache: Path, output: Path, books: list[str], characters: str | None = 
                         pages[book, page] = page_metadata(archive, book, page)
                     origin = pages[book, page]
                     x, y, width, height = metadata["source_bbox"]
+                    # This pinned annotation extends five pixels past its page.
+                    # Quarantine the exact row, retaining the original evidence.
+                    if (record.variant["id"] == "codh:v2:200003076_00027_2:C0017:2035:2368" and
+                            (width, height) == (129, 122) and origin["page_size"] == [2159, 3158]):
+                        counts["rejected"] += 1
+                        reviewed["outside-page"] += 1
+                        rejected.append(dict(id=record.variant["id"], character=record.character, book=book,
+                                             page=page, source_bbox=metadata["source_bbox"], reason="outside-page",
+                                             original_crop_checksum=metadata["asset_sha256"], **origin))
+                        continue
                     if x + width > origin["page_size"][0] or y + height > origin["page_size"][1]:
                         raise ValueError(f"Invalid source position for {record.variant['id']}")
                     location = (book, page, x, y, width, height)

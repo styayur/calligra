@@ -16,6 +16,7 @@ NDL = RAW + "ndl-lab/ndlkotenocr-lite/008c09838cfefec8fdcac72982d5d54a5051aefc/"
 KOREAN = RAW + "ysjbserver/old-hangul-OCR/2a9257c9437aaf5109af1e3af82777a408b7dc58/"
 HANMUN = KOREAN + quote("모델/근대 국한문/")
 PP = "https://huggingface.co/nakamura196/ppocrv5-mobile-web-onnx/resolve/dc7e2271c00d961a4c0a38dcebe23beb735ba33e/"
+SERVER = "https://huggingface.co/PaddlePaddle/PP-OCRv5_server_rec_onnx/resolve/b70df217f4fd99d14f970bad092cebe7d74cc4d1/"
 SOURCES = {
     "hanmun_ko": [
         (KOREAN + "LICENSE", Asset("korean.LICENSE", 1077, "1cb25d737414b22cfe3b2883802f05272b295b69684fb3c2ff4c2c78000d84cb")),
@@ -36,6 +37,13 @@ SOURCES = {
         (PP + "PP-OCRv5_mobile_rec.onnx", PROFILES["ppocr_zh"].model),
     ],
 }
+SOURCES["ppocr_ink_zh"] = SOURCES["ppocr_zh"]
+SOURCES["ppv5_srv_zh"] = [
+    *SOURCES["ppocr_zh"][:-1],  # Apache licence, dictionary credit and verified character table
+    (SERVER + "README.md", Asset("server.README.md", 1770, "806a481f4c15a38feb7103a64ec0e14f83f6a211abb4b0a345bdc3b13145c821")),
+    (SERVER + "inference.yml", Asset("server.yml", 148345, "2c719dba044c4e2228aef8ff92f5f575394d75d24c16de096a33b7cfd902f66d")),
+    (SERVER + "inference.onnx", PROFILES["ppv5_srv_zh"].model),
+]
 
 
 def fetch(url, asset, directory):

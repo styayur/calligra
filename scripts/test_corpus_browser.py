@@ -13,8 +13,8 @@ require('esbuild').buildSync({
   stdin: {
     contents: `
       import { readGlyphChunks } from './src/lib/glyphPacks'
-      import { packedGlyphs, installGlyphPack, enableGlyphPack } from './src/lib/privateLibrary'
-      Object.assign(window, {readGlyphChunks, packedGlyphs, installGlyphPack, enableGlyphPack})
+      import { packedGlyphs, installGlyphPack, enableGlyphPack, committedChunk } from './src/lib/privateLibrary'
+      Object.assign(window, {readGlyphChunks, packedGlyphs, installGlyphPack, enableGlyphPack, committedChunk})
     `,
     resolveDir: process.cwd(),
   },
@@ -25,15 +25,32 @@ INSTALL = """
 async () => {
   let first, count = 0, chunks = 0
   const start = performance.now()
-  for await (const {pack, glyphs} of readGlyphChunks(Array.from(document.querySelector('input').files))) {
+  const files = Array.from(document.querySelector('input').files)
+  for await (const {pack, glyphs, digest} of readGlyphChunks(files)) {
     if (!first) first = {pack, glyphs}
-    count = await installGlyphPack(pack, glyphs)
+    count = await installGlyphPack(pack, glyphs, digest)
     if (++chunks % 25 === 0) console.log(JSON.stringify({chunks, count}))
   }
   const elapsedMs = Math.round(performance.now() - start)
   const repeated = await installGlyphPack(first.pack, first.glyphs)
+  let skipped = 0
+  const recheck = performance.now()
+  for await (const result of readGlyphChunks(files, {installed: committedChunk})) {
+    if (!result.unchanged || result.glyphs.length || result.pack.count !== count) throw Error('Missing receipt')
+    skipped++
+  }
+  const recheckMs = Math.round(performance.now() - recheck)
   const query = first.glyphs[0].character
   const policy = {writing_tradition: first.glyphs[0].source.writing_tradition}
+  const times = []
+  for (let i=0; i<50; i++) {
+    const then = performance.now()
+    const key = first.glyphs[i % first.glyphs.length].character
+    const hits = await packedGlyphs(key, policy, {limit: 12})
+    if (!hits.length || hits.some(g => g.character !== key)) throw Error('Invalid search')
+    times.push(performance.now() - then)
+  }
+  times.sort((a,b)=>a-b)
   const selected = await packedGlyphs(query, policy, {limit: 12})
   if (selected.some(glyph => glyph.character !== query)) throw Error('Wrong character in search')
   const page = (await packedGlyphs(undefined, {}, {limit: 24})).length
@@ -41,7 +58,8 @@ async () => {
   const disabled = (await packedGlyphs(query, {}, {limit: 1})).length
   await enableGlyphPack(first.pack.id, true)
   const enabled = (await packedGlyphs(query, {}, {limit: 1})).length
-  return {count, chunks, elapsedMs, repeated, selected: selected.length, page, disabled, enabled}
+  return {count, chunks, elapsedMs, repeated, skipped, recheckMs,
+    lookupP50Ms: times[24], lookupP95Ms: times[47], selected: selected.length, page, disabled, enabled}
 }
 """
 
@@ -70,6 +88,7 @@ def exercise(pack: Path):
         browser.close()
     assert result["count"] == result["repeated"] == index["count"]
     assert result["chunks"] == len(index["chunks"])
+    assert result["skipped"] == result["chunks"]
     assert 0 < result["selected"] <= 12 and result["page"] == min(24, index["count"])
     assert result["disabled"] == 0 and result["enabled"] == 1
     print(json.dumps(result))

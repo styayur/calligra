@@ -3,11 +3,11 @@ import { guideUrl } from '../../i18n'
 import { exportLibraryBackup, importLibraryBackup } from '../../lib/libraryBackup'
 import { useEffect, useState, type FormEvent } from 'react'
 import { cropGlyph, gridCrops, locateCrops, openScan, type Crop, type InkOptions } from '../../lib/extraction'
-import { locateHistorical } from '../../lib/historicalLocator'
+import { locateHistorical, locateScroll } from '../../lib/historicalLocator'
 import { sha256 } from '../../lib/fontShaper'
 import { migrateGlyph, textCharacters, unicodeScript } from '../../lib/identity'
 import { readGlyphChunks, type GlyphPack } from '../../lib/glyphPacks'
-import { deletePrivateGlyph, enableGlyphPack, installGlyphPack, installedPacks, originalScan, privateGlyphs, PRIVATE_DATASET, removeGlyphPack, savePrivateGlyphs } from '../../lib/privateLibrary'
+import { committedChunk, deletePrivateGlyph, enableGlyphPack, installGlyphPack, installedPacks, originalScan, privateGlyphs, PRIVATE_DATASET, removeGlyphPack, savePrivateGlyphs } from '../../lib/privateLibrary'
 import { saveFile } from '../../lib/download'
 import { CompanionControls } from '../editor/CompanionControls'
 import { localWorkbench, type CompanionStatus } from '../../api/localWorkbench'
@@ -26,7 +26,7 @@ interface Candidate extends Crop {
   id: number
   character: string
   recognition?: Recognition
-  location?: 'projection' | 'guided-grid' | 'local-contrast'
+  location?: 'projection' | 'guided-grid' | 'local-contrast' | 'vertical-scroll'
   connectedKana?: boolean
 }
 
@@ -63,10 +63,14 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
   const [glyphs, setGlyphs] = useState<Glyph[]>([])
   const [packs, setPacks] = useState<GlyphPack[]>([])
   const [packApproved, setPackApproved] = useState(false)
+  const [install, setInstall] = useState<{ controller: AbortController; done: number; total: number }>()
   const [file, setFile] = useState<File>()
   const [scan, setScan] = useState<Awaited<ReturnType<typeof openScan>>>()
   const [pagePreview, setPagePreview] = useState('')
-  const [crops, setCrops] = useState<Candidate[]>([])
+  const [batches, setBatches] = useState<Candidate[][]>([[]])
+  const [batch, setBatch] = useState(0)
+  const crops = batches[batch]
+  const setCrops = (rows: Candidate[]) => setBatches(batches.map((list, i) => batch === i ? rows : list))
   const [active, setActive] = useState<number>()
   const [nextId, setNextId] = useState(1)
   const [vertical, setVertical] = useState(true)
@@ -75,6 +79,7 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
   const [traditionalChinese, setTraditionalChinese] = useState(true)
   const [tradition, setTradition] = useState('Chinese')
   const [material, setMaterial] = useState('historical')
+  const [chineseProfile, setChineseProfile] = useState('ppocr_zh')
   const [work, setWork] = useState('')
   const [page, setPage] = useState('')
   const [edition, setEdition] = useState('')
@@ -98,14 +103,17 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
     void refresh().catch(() => setStatus(uiText("无法读取个人字库")))
   }, [])
   const current = crops.find((crop) => crop.id === active)
+  const profiles = ['ppocr_zh', 'ppocr_ink_zh', 'ppv5_srv_zh'].filter(key => companion.ocr_models?.includes(key))
+  const selectedChinese = profiles.includes(chineseProfile) ? chineseProfile : profiles[0] ?? 'ppocr_zh'
   const ocrLanguage = material === 'historical'
-    ? tradition === 'Japanese' ? 'koten_ja' : tradition === 'Korean' ? 'hanmun_ko' : 'ppocr_zh'
+    ? tradition === 'Japanese' ? 'koten_ja' : tradition === 'Korean' ? 'hanmun_ko' : selectedChinese
     : tradition === 'Japanese' ? 'jpn' : tradition === 'Korean' ? 'kor' : traditionalChinese ? 'chi_tra' : 'chi_sim'
   const supportedMaterial = material === 'print' || material === 'historical'
   const canRecognize = supportedMaterial && companion.ocr &&
     (companion.ocr_models?.includes(ocrLanguage) ?? (material === 'print' && ocrLanguage !== 'kor'))
-  const clearPredictions = () => setCrops((rows) => rows.map((crop) =>
-    crop.character.trim() || !crop.recognition ? crop : { ...crop, recognition: undefined }))
+  const clearPredictions = () => setBatches(batches.map(rows => rows.map(crop =>
+    crop.character.trim() || !crop.recognition ? crop : { ...crop, recognition: undefined })))
+  const hasReview = () => batches.some(rows => rows.some(crop => crop.character.trim() || crop.recognition))
   const activeIndex = crops.findIndex((crop) => crop.id === active)
   const nextPending = [...crops.slice(activeIndex + 1), ...crops.slice(0, activeIndex)]
     .find((crop) => !crop.character.trim())
@@ -126,6 +134,8 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
   }
 
   const read = (image: File) => run(async () => {
+    if (batches.length > 1 && hasReview() &&
+        !window.confirm(uiText("重新定位会移除当前切框和未保存的文字。继续吗？"))) return
     const decoded = await openScan(image)
     const box = { x: 0, y: 0, width: decoded.canvas.width, height: decoded.canvas.height }
     const preview = document.createElement('canvas')
@@ -136,7 +146,8 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
     setFile(image)
     setScan(decoded)
     setPagePreview(preview.toDataURL())
-    setCrops([newCandidate(box, 0)])
+    setBatches([[newCandidate(box, 0)]])
+    setBatch(0)
     setActive(0)
     setNextId(1)
     setPermission(false)
@@ -144,15 +155,19 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
     setMaterial('historical')
   })
 
-  const locate = (method: 'projection' | 'local-contrast') => {
+  const locate = (method: 'projection' | 'local-contrast' | 'vertical-scroll') => {
     if (!scan) return
     void run(async () => {
       const image = scan.context.getImageData(0, 0, scan.canvas.width, scan.canvas.height)
-      const found = method === 'projection' ? locateCrops(image, options, vertical) : locateHistorical(image, options, vertical)
+      const found = method === 'projection' ? locateCrops(image, options, vertical) :
+        method === 'vertical-scroll' ? locateScroll(image, options) : locateHistorical(image, options, vertical)
       if (!found.length) throw new Error(uiText("未找到候选切框，请调整阈值或手动切框"))
-      if (crops.some((crop) => crop.character.trim() || crop.recognition) &&
-          !window.confirm(uiText("重新定位会移除当前切框和未保存的文字。继续吗？"))) return
-      setCrops(found.map((box, id) => ({ ...newCandidate(box, id), location: method })))
+      if (hasReview() && !window.confirm(uiText("重新定位会移除当前切框和未保存的文字。继续吗？"))) return
+      const candidates = found.map((box, id) => ({ ...newCandidate(box, id), location: method }))
+      const size = method === 'vertical-scroll' ? 100 : found.length
+      setBatches(Array.from({ length: Math.ceil(found.length / size) },
+        (_, i) => candidates.slice(i * size, (i + 1) * size)))
+      setBatch(0)
       if (method === 'local-contrast') setStatus(uiText("最多显示 50 个局部对比候选，可能包含插图和边框。只保存已确认文字的切框。"))
       setActive(0)
       setNextId(found.length)
@@ -329,23 +344,41 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
           const files = Array.from(event.target.files ?? [])
           event.target.value = ''
           if (files.length) void run(async () => {
-            let done = 0
+            const controller = new AbortController()
+            const totalFiles = files.length - Number(files.some(file => file.name === 'index.json'))
+            let done = 0, reused = 0
+            setInstall({ controller, done, total: totalFiles })
             const counts = new Map<string, number>()
             try {
-              for await (const { pack, glyphs } of readGlyphChunks(files)) {
-                counts.set(pack.id, await installGlyphPack(pack, glyphs))
-                setStatus(uiText("已安装分包") + ' · ' + ++done)
+              for await (const { pack, glyphs, digest, unchanged } of readGlyphChunks(files, {
+                installed: committedChunk, signal: controller.signal,
+              })) {
+                if (unchanged) reused++
+                counts.set(pack.id, unchanged ? pack.count : await installGlyphPack(pack, glyphs, digest))
+                setInstall({ controller, done: ++done, total: totalFiles })
               }
             } catch (error) {
               throw new Error(uiText("已安装分包") + ' · ' + done + ' — ' + String(error))
             } finally {
+              setInstall(undefined)
               await refresh()
             }
+            if (controller.signal.aborted) {
+              setStatus(uiText('已暂停。重新选择同一组文件即可继续。'))
+              return
+            }
             const total = [...counts.values()].reduce((a, b) => a + b, 0)
-            setStatus(uiText("字库已安装，共 ") + total + uiText(" 个字形"))
+            setStatus(uiText("字库已安装，共 ") + total + uiText(" 个字形") +
+              (reused ? ' · ' + uiText('已校验并跳过') + ' ' + reused : ''))
           })
         }} /></label>
+        {install && <div className="scan-actions">
+          <progress aria-label={uiText("已安装分包")} max={install.total || 1} value={install.done} />
+          <span>{install.done} / {install.total}</span>
+          <button type="button" onClick={() => install.controller.abort()}>{uiText('暂停安装')}</button>
+        </div>}
         <a href={guideUrl('#library')}>{uiText("字库导入说明")}</a>
+        {' · '}<a href="https://github.com/styayur/calligra/releases" target="_blank" rel="noopener noreferrer">{uiText('下载历史字库')}</a>
       </details>
       <details className="advanced">
         <summary>{uiText("备份与恢复个人字库")}</summary>
@@ -412,8 +445,23 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
           <div className="scan-actions">
             <button type="button" onClick={() => locate('projection')}>{uiText("自动定位")}</button>
             <button type="button" onClick={() => locate('local-contrast')}>{uiText("古籍与拓片定位")}</button>
+            {vertical && scan.canvas.width >= scan.canvas.height &&
+              <button type="button" onClick={() => locate('vertical-scroll')}>{uiText("长卷分栏定位")}</button>}
             <button type="button" onClick={addBox}>{uiText("新增切框")}</button>
           </div>
+          {batches.length > 1 && <>
+            <label>{uiText("长卷分段")}<select value={batch} onChange={(event) => {
+              const index = Number(event.target.value)
+              setBatch(index)
+              setActive(batches[index].find(row => !row.character.trim())?.id ?? batches[index][0]?.id)
+              setStatus('')
+            }}>
+              {batches.map((rows, i) => <option key={i} value={i}>
+                {i + 1} / {batches.length} · {uiText("已校对")} {rows.filter(c => c.character.trim()).length} / {rows.length}
+              </option>)}
+            </select></label>
+            <p className="field-hint">{uiText("识别和保存只处理当前分段。切换分段会保留草稿，离开前请逐段保存。")}</p>
+          </>}
           <details className="advanced">
             <summary>{uiText("实验性识别建议（可选）")}</summary>
             <p className="field-hint">{uiText("古籍模型读取原图单字切框。请逐字核对，建议不会自动入库。")}</p>
@@ -431,6 +479,16 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
                   <option value="cursive">{uiText('行草手写')}</option>
                 </select>
               </label>
+              {tradition === 'Chinese' && material === 'historical' && profiles.length > 1 &&
+                <label>{uiText("识别模型")}<select value={selectedChinese} onChange={(event) => {
+                  clearPredictions()
+                  setChineseProfile(event.target.value)
+                }}>
+                  {profiles.map(key => <option key={key} value={key}>
+                    {key === 'ppocr_zh' ? 'PP-OCRv5 mobile' : key === 'ppocr_ink_zh'
+                      ? uiText("墨迹 · 轻量（谨慎）") : uiText("墨迹 · 大模型（本机）")}
+                  </option>)}
+                </select></label>}
               {tradition === 'Chinese' && material === 'print' && <label className="check-field">
                 <input type="checkbox" checked={traditionalChinese} onChange={(event) => {
                   clearPredictions()
@@ -469,7 +527,18 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
               ? <>{uiText("识别建议")} {current.recognition.suggestion} {uiText("· 置信分")} {current.recognition.confidence}{' '}
                   <button type="button" onClick={() => edit({ character: current.recognition!.suggestion! })}>{uiText("采用建议")}</button></>
               : uiText("识别结果不确定，请人工录入")}</p>}
-            <label>{uiText("确认文字")}<input value={current.character} maxLength={32} onChange={(event) => edit({ character: event.target.value })} /></label>
+            <label>{uiText("确认文字")}<input value={current.character} maxLength={32}
+              onChange={(event) => edit({ character: event.target.value })}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
+                event.preventDefault()
+                if (current.character.trim() && nextPending) setActive(nextPending.id)
+              }} /></label>
+            {nextPending && current.recognition?.suggestion && !current.character.trim() &&
+              <button type="button" onClick={() => {
+                edit({ character: current.recognition!.suggestion! })
+                setActive(nextPending.id)
+              }}>{uiText("采用并继续")}</button>}
             {nextPending && <button type="button" onClick={() => setActive(nextPending.id)}>{uiText("下一个待校对字")}</button>}
             {tradition === 'Japanese' && <label className="check-field">
               <input type="checkbox" checked={Boolean(current.connectedKana)}

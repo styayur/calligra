@@ -8,6 +8,7 @@ import { DEFAULT_TYPOGRAPHY, TypographyControls } from './TypographyControls'
 import { usesRegionalFonts, DEFAULT_POLICY, type CandidatePolicy } from '../../lib/candidatePolicy'
 import { layoutText, placeGlyph, textLines, validLayoutDimensions } from '../../lib/composition'
 import { profileCandidates, referenceContext, selectSequence, type ProfileCandidate } from '../../lib/beam'
+import { balanceOriginals } from '../../lib/opticalFlow'
 import { useEditorStore } from '../../stores/editor'
 import type { BatchLayout, CompositionSettings, TextLanguage } from '../../types'
 import { Button } from '../ui'
@@ -235,7 +236,7 @@ export function BatchComposer({ active }: { active: boolean }) {
       const slots: RestorationSlot[] = []
       const tradition = policy.writing_tradition === 'Korean' || policy.writing_tradition === 'Japanese'
         ? policy.writing_tradition : 'Chinese'
-      const initial = plan.positions.flatMap((p, index) => {
+      const initial = plan.positions.map((p, index) => {
         const start = text.indexOf(p.character, offset)
         const end = start + p.character.length
         if (start >= 0) offset = end
@@ -243,9 +244,13 @@ export function BatchComposer({ active }: { active: boolean }) {
         const glyph = originals.get(p.character)?.find((item) => item.id === selected[index])?.glyph ?? found.get(p.character)
         const range = start >= 0 ? { start, end } : undefined
         if (!glyph && range) slots.push({ ...range, text: p.character, x: p.x, y: p.y, size: plan.size, tradition })
-        return glyph ? [{ ...placeGlyph(glyph, p.x, p.y, plan.size), textRange: range }] : []
+        return glyph ? { ...placeGlyph(glyph, p.x, p.y, plan.size), textRange: range } : undefined
       })
-      const { glyphs, records, missing: pending } = await restore(initial, slots, previousProject)
+      if (layout !== 'grid' && originals.size) {
+        const profiles = new Map([...originals.values()].flat().map(({ id, profile }) => [id, profile]))
+        balanceOriginals(initial, profiles, vertical, plan.size)
+      }
+      const { glyphs, records, missing: pending } = await restore(initial.filter(g => g !== undefined), slots, previousProject)
       const missing = [...new Set(pending.map((slot) => slot.text))]
       if (useEditorStore.getState().project !== previousProject)
         throw new Error(uiText("作品已更改，请重新生成以应用这段文字。"))

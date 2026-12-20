@@ -55,7 +55,11 @@ def main():
         (args.output / "update-controls-failure.png").write_bytes(adb("exec-out", "screencap", "-p", output=True))
         raise
     tap(check)
-    xml, _ = wait_for({"You have the latest stable release.", "当前已是最新正式版本。"}, 70)
+    import json
+    version = json.loads(Path("release/version.json").read_bytes())["version"]
+    messages = ({"Release candidate installed. No newer stable release is available.", "当前为候选版，暂无更新的正式版。"}
+                if "-rc." in version else {"You have the latest stable release.", "当前已是最新正式版本。"})
+    xml, _ = wait_for(messages, 70)
     (args.output / "official-update-check.xml").write_bytes(xml)
     (args.output / "official-update-check.png").write_bytes(adb("exec-out", "screencap", "-p", output=True))
     print("PASS: installed Android WebView checked the official GitHub release and reported no newer stable build")

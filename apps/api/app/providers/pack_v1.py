@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import json
+import re
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -94,8 +96,50 @@ class LocalChunks:
 
     def chunks(self) -> Iterator[bytes]:
         for path in self.paths:
+            if path.is_dir():
+                yield from self._indexed(path)
+                continue
             with path.open("rb") as stream:
                 yield stream.read(MAX_CHUNK + 1)
+
+    @staticmethod
+    def _indexed(folder: Path) -> Iterator[bytes]:
+        """Validate the receipt and stream only sibling files named by it."""
+        index = folder / "index.json"
+        if not index.is_file() or index.is_symlink() or index.stat().st_size > 2 * 1024**2:
+            raise ValueError("Expected a bounded pack index")
+        receipt = json.loads(index.read_bytes())
+        if (not isinstance(receipt, dict) or receipt.get("schema_version") != 1 or
+                not isinstance(receipt.get("chunks"), list) or not receipt["chunks"]):
+            raise ValueError("Invalid pack index")
+        names = set()
+        total = 0
+        for chunk in receipt["chunks"]:
+            name = chunk.get("file") if isinstance(chunk, dict) else None
+            if (not isinstance(name, str) or not re.fullmatch(r"part-[0-9]{5}\.json", name) or name in names
+                    or type(chunk.get("bytes")) is not int or not 0 < chunk["bytes"] <= MAX_CHUNK
+                    or type(chunk.get("count")) is not int or not 0 < chunk["count"] <= 256
+                    or not isinstance(chunk.get("sha256"), str) or not re.fullmatch("[0-9a-f]{64}", chunk["sha256"])):
+                raise ValueError("Invalid pack index entry")
+            names.add(name)
+            total += chunk["count"]
+        if total != receipt.get("count"):
+            raise ValueError("Invalid pack count")
+        for chunk in receipt["chunks"]:
+            path = folder / chunk["file"]
+            if not path.is_file() or path.is_symlink() or path.stat().st_size != chunk["bytes"]:
+                raise ValueError("Missing or invalid pack file")
+            with path.open("rb") as stream:
+                data = stream.read(MAX_CHUNK + 1)
+            if len(data) != chunk["bytes"] or sha256(data).hexdigest() != chunk["sha256"]:
+                raise ValueError("Pack digest mismatch")
+            header = json.loads(data)
+            if (not isinstance(header, dict) or any(header.get(k) != receipt.get(k)
+                                                  for k in ("id", "name", "version", "source"))
+                    or not isinstance(header.get("glyphs"), list) or len(header["glyphs"]) != chunk["count"]):
+                raise ValueError("Pack header mismatch")
+            del header
+            yield data
 
 
 class PackProviderV1(DatasetProvider):

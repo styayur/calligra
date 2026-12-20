@@ -3,7 +3,8 @@ import type { Glyph } from '../types'
 import type { TextRun } from '../types/typesetting'
 import { textLines } from './composition'
 import { loadImage } from './featureCache'
-import { balanceTrack, type OpticalCell } from './opticalFlow'
+import { balanceTrack, isFlowCharacter, type OpticalCell } from './opticalFlow'
+import { sourceCrop } from './inkGeometry'
 import type { VisualProfile } from './visual'
 import type { RestorationRecord } from './glyphRestoration'
 import type { ArtworkPage } from './hybridPdf'
@@ -76,11 +77,11 @@ export function balanceRollPage(page: RollPage, grid: ReturnType<typeof rollGrid
     const { x, y } = grid.center(slot)
     const position = slot.position = { x, y, scaleX: factor, scaleY: factor, rotation: 0, skewX: 0, skewY: 0 }
     const profile = profiles.get(slot.glyph.id)
-    if (!profile || profile.empty || !/^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(slot.character)) {
+    if (!profile || profile.empty || !isFlowCharacter(slot.character, vertical)) {
       flush()
       continue
     }
-    track.push({ position, cell: { profile, width: width * factor / size, height: height * factor / size,
+    track.push({ position, cell: { profile, crop: sourceCrop(slot.glyph), width: width * factor / size, height: height * factor / size,
       x: x / size, y: y / size, cellX: x / size, cellY: y / size, cellWidth: pitchX / size, cellHeight: pitchY / size } })
   }
   flush()

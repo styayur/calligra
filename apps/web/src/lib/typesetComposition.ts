@@ -9,7 +9,8 @@ import { analyzeText, runsForLine, segmentText } from './textLayout'
 import type { RollOptions, RollPage } from './longRoll'
 import { isLacuna, restorationCandidates, restorationDecision, type RestorationCandidate, type RestorationRecord, type RestorationSlot } from './glyphRestoration'
 import { selectSequence, type ProfileCandidate } from './beam'
-import { balanceTrack, type OpticalCell } from './opticalFlow'
+import { balanceTrack, isFlowCharacter, type OpticalCell } from './opticalFlow'
+import { sourceCrop } from './inkGeometry'
 import { getVisualProfile } from './featureCache'
 import type { VisualProfile } from './visual'
 import { uiText } from '../i18n'
@@ -65,7 +66,7 @@ async function adjustRhythm(records: Placement[], vertical: boolean, strength: n
     const { x, y, scale, glyph, cell: { center, advance } } = record
     // Leave at least the requested inter-cell gap. An optical correction
     // cannot accumulate into the next word, column, or restoration slot.
-    track.push({ record, cell: { profile, x, y, width: glyph.asset.width * scale, height: glyph.asset.height * scale,
+    track.push({ record, cell: { profile, crop: sourceCrop(glyph), x, y, width: glyph.asset.width * scale, height: glyph.asset.height * scale,
       cellX: vertical ? cross : center, cellY: vertical ? center : cross,
       cellWidth: vertical ? 1 : advance, cellHeight: vertical ? advance : 1 } })
   }
@@ -126,7 +127,8 @@ async function optimizeLine(line: TextLine, options: SourceOptions, cache: Sourc
       : choices.filter((item, index) => index === 0 || item.font?.source_role !== 'coverage-fallback').slice(0, 4)
     if (pin && !matches.length) throw new Error(uiText('固定字形与当前来源或文字不匹配。'))
     const eligible = unit.kind === 'glyph' && (mode === 'fluent' && intensity > 0 || pin) &&
-      ['Han', 'Hiragana', 'Katakana', 'Hangul'].includes(unit.script || '')
+      (['Han', 'Hiragana', 'Katakana', 'Hangul'].includes(unit.script || '') ||
+        Boolean(matches[0]?.original && isFlowCharacter(unit.text, vertical)))
     if (!eligible) {
       if (matches[0]) result.choices.set(unit.start, matches[0])
       choicesAt.push([])
@@ -151,7 +153,7 @@ async function optimizeLine(line: TextLine, options: SourceOptions, cache: Sourc
       lookup.set(id, choice)
       const source = choice.font ? { dataset: choice.font.dataset, work: choice.font.family, style: choice.font.style }
         : choice.original?.source
-      profiled.push({ id, character: unit.text, profile: visual, source })
+      profiled.push({ id, character: unit.text, profile: visual, source, original: choice.original })
     }
     if (!profiled.length && matches[0]) result.choices.set(unit.start, matches[0])
     choicesAt.push(profiled)
@@ -224,7 +226,8 @@ async function placeLine(
     const until = line.units.findIndex((unit, index) => index >= from && unit.end === run.end)
     for (const piece of await piecesForRun(run, line.units.slice(from, until + 1), options, cache, optimized.choices)) {
       const unit = piece.units[0]
-      const optical = unit.kind === 'glyph' && !run.tcy && ['Han', 'Hiragana', 'Katakana', 'Hangul'].includes(run.script || '')
+      const optical = unit.kind === 'glyph' && !run.tcy && (piece.original ? isFlowCharacter(unit.text, vertical)
+        : ['Han', 'Hiragana', 'Katakana', 'Hangul'].includes(run.script || ''))
       const approximate = piece.units.reduce((total, current) => total + current.advanceEm, 0)
       const shaped = piece.font && await shapePiece(run, piece, options, vertical)
       if (!shaped) {
