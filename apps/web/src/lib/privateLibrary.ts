@@ -189,7 +189,7 @@ export function installGlyphPack(pack: GlyphPack, records: PackedGlyph[], digest
           // An actual change of rights or metadata invalidates older proofs.
           const committed = !overlap && previous?.committed ? previous.committed : {}
           if (digest && /^[a-f0-9]{64}$/.test(digest)) committed[digest] = unique.size
-          packs.put({ ...portablePack(pack), enabled: previous?.enabled ?? true, count, committed })
+          packs.put({ ...portablePack(pack), enabled: previous?.enabled ?? pack.enabled, count, committed })
           finish(count)
         }
         for (const record of unique.values()) {

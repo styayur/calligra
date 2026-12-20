@@ -15,6 +15,8 @@
   <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 </p>
 
+[0.12.0-rc.1 · Corpus & Aesthetics · RC evaluation](docs/CORPUS_AESTHETICS_012.md) · [Historical packs](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md)
+
 ## Examples
 
 [![Vertical Hangul calligraphy](docs/assets/screenshots/korean-vertical.png)](docs/assets/screenshots/korean-vertical.png)

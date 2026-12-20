@@ -1,0 +1,185 @@
+{
+  "count": 229619,
+  "distinct_images": 229619,
+  "pages": 951,
+  "labels": 3205,
+  "singletons": 620,
+  "volumes": [
+    {
+      "file": "CODH-200003803-200014740-200015779-01.zip",
+      "bytes": 52721345,
+      "sha256": "f9877c7c2c750176ae772c94a774e001ba9b21625a52038dc488ea9c167e4aaf",
+      "count": 12032,
+      "parts": 47,
+      "index_sha256": "d988292af83d93c71413e995aa9f28860ed12cc27e1ffceb33ff1368e3d0659d"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-02.zip",
+      "bytes": 55065465,
+      "sha256": "dacd8e90c51d5cd61c9003deaf76f17e9903b757f7f1b2bb1da56d4f15057765",
+      "count": 11008,
+      "parts": 43,
+      "index_sha256": "16ad0ece19053931b1691954c5f1d6d86fb2f8c02f184f1e5ebf41d379b2ac4b"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-03.zip",
+      "bytes": 55730941,
+      "sha256": "394285e4593e6d9739a37a210a3a6bce0ca603b1209e74cb1a6b5d0ede786ead",
+      "count": 10240,
+      "parts": 40,
+      "index_sha256": "0c524b96ff56a9cf7c6f59b3e1fc77831aa6fa0be7828b904800aaeb2c5670a9"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-04.zip",
+      "bytes": 56829328,
+      "sha256": "cf87bd3cbbfec79afdfde7ce70fd22a003e193ea1f137fa3f02c39fd8e0793b1",
+      "count": 10240,
+      "parts": 40,
+      "index_sha256": "d3614ea62bfb1f0cc5eb83e653f1f628361bb954bd17c9bb6a0e3051e6b826b8"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-05.zip",
+      "bytes": 56401910,
+      "sha256": "da48c7285427e97fe1288be2b9a319e9695b9f0a93dba9299ed503604aceb9e3",
+      "count": 10240,
+      "parts": 40,
+      "index_sha256": "6d48053e31ff0eb49ce742173b5df76a7d3b86c5bf020f421eb2a28a6cef2b43"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-06.zip",
+      "bytes": 54150111,
+      "sha256": "558d09ae78ad451237efb164ee110333f74f38fb8b8353015b488ed64058ba54",
+      "count": 11264,
+      "parts": 44,
+      "index_sha256": "112dbc43aab72cd4e890ccc48ae8f03094365eba687b46abf6a7d179ebe04aee"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-07.zip",
+      "bytes": 53547011,
+      "sha256": "22878736b2886d2004278687ca079eb814bc9efa33843872aa504c92d59bae48",
+      "count": 11776,
+      "parts": 46,
+      "index_sha256": "a5689b2f1413f964782383e784090a25f4bdd7b22c55bd417c8299898d1a5bad"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-08.zip",
+      "bytes": 54966835,
+      "sha256": "16b1cc196434bb02b8be0ce81ba84f57a16f1d3846bba189660e0977aba2843f",
+      "count": 11264,
+      "parts": 44,
+      "index_sha256": "1c19425ff1a21c82129bf37b5ba37eeb98510671d7f6c1412f51ff176f822db9"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-09.zip",
+      "bytes": 53481384,
+      "sha256": "d717345226d3e4aec88aa3d1929f8bc1153a961a67f7cd6b03950c9b052f0419",
+      "count": 11776,
+      "parts": 46,
+      "index_sha256": "435c6de52f82778747f94daa1412d485d292dff9fb4141d389c68fd786d1667d"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-10.zip",
+      "bytes": 52638896,
+      "sha256": "236c19f546f37dd5e5e505f7afd12c9b14d732219b368552028b5ab1f3d4714f",
+      "count": 11776,
+      "parts": 46,
+      "index_sha256": "1c266ad4773fdc6016ace134d1a0e7a170ac9983f77c76512156e10bffea760f"
+    },
+    {
+      "file": "CODH-200003803-200014740-200015779-11.zip",
+      "bytes": 20271611,
+      "sha256": "e870d62a68b0031b1341a2e26c6025610b0fbfaf7ecc686294d5dfc9279935da",
+      "count": 4622,
+      "parts": 19,
+      "index_sha256": "365b7b32c9f1914341017acc6174560b81671fa6499500993afa3e8ceeb0e5a7"
+    },
+    {
+      "file": "CODH-200003076-01.zip",
+      "bytes": 57679645,
+      "sha256": "bdcf3a8e1464c36b5f9e1be30b452bdec01821bedade4e8bf8788c39badafbb6",
+      "count": 8960,
+      "parts": 35,
+      "index_sha256": "2fab851a0903acf2a0c67567e508563cbd1bd5ec167b4038204478f7fd16c224"
+    },
+    {
+      "file": "CODH-200003076-02.zip",
+      "bytes": 58557295,
+      "sha256": "fec274360cfa9a7fff013a3c74b01a4ffc01c44b71c022a0614bef25fa9e1578",
+      "count": 9216,
+      "parts": 36,
+      "index_sha256": "929d93d5b99c5bc8f20ad8a4247f64810d52fc24c55859985ef90c555cc8e9c6"
+    },
+    {
+      "file": "CODH-200003076-03.zip",
+      "bytes": 57098480,
+      "sha256": "2ced7f35dccfa3b780f6b350aa7121f638b35cf05178f71d4621b9cf9e6140d2",
+      "count": 9216,
+      "parts": 36,
+      "index_sha256": "6305872de34e4975991612628519c87b46b1212f083c440ecae7786ceb59caff"
+    },
+    {
+      "file": "CODH-200003076-04.zip",
+      "bytes": 59496534,
+      "sha256": "dcf309a80b2541b48cb6f37c1d77d56103189a0ee6b9f010abb82fca0244ead0",
+      "count": 8960,
+      "parts": 35,
+      "index_sha256": "7eb74c41bf17dc9536abc7f96f89864bc0a62b47822ca2bf61583a2088221981"
+    },
+    {
+      "file": "CODH-200003076-05.zip",
+      "bytes": 56806038,
+      "sha256": "185e3d9fe4181be2abb95c5e4d8cbc91cda44cb3a9848e69d85df8a14a81e7a9",
+      "count": 9472,
+      "parts": 37,
+      "index_sha256": "9657434d6edce6f20ae732df8df4385417bd5a38bec6f521aa16b22c11e60d6c"
+    },
+    {
+      "file": "CODH-200003076-06.zip",
+      "bytes": 55632343,
+      "sha256": "3f24db93d4d68ee4619b55f6c76d6e32ad8191bb88adb2f9aa42cfb1dd787283",
+      "count": 9984,
+      "parts": 39,
+      "index_sha256": "8300e31421928dc61d521740dff2349c488f0cd915014af1862e8878da39c85f"
+    },
+    {
+      "file": "CODH-200003076-07.zip",
+      "bytes": 56147084,
+      "sha256": "87cfaea565be210ede4c49ebfcae1375e5fe95fb289c0e20bcb0b438ec5d03b6",
+      "count": 8077,
+      "parts": 32,
+      "index_sha256": "fb8b42a57cc92b56885d6335c5ae65ad8921f01b5b61b99652321741067c6d7a"
+    },
+    {
+      "file": "CODH-200003967-01.zip",
+      "bytes": 45092661,
+      "sha256": "cc15cb0a66dd9019042ee6977793643f851ccf8ea318bef3bb6a46f1ed14ee7e",
+      "count": 11178,
+      "parts": 44,
+      "index_sha256": "5c3baeaa6a4212e414002359555854407c0654e1e4e391cff17335cc86378975"
+    },
+    {
+      "file": "CODH-200004148-01.zip",
+      "bytes": 48059410,
+      "sha256": "e62dd6965c8a4bcc9b13d265df1d813a638f710fed4b2f2e51f6ce3c3ddc3d3a",
+      "count": 14592,
+      "parts": 57,
+      "index_sha256": "c3f0ed8cf68827b48e20af0e33123b9ee8a06f6ca6f8223d08c8c867ad3e7f37"
+    },
+    {
+      "file": "CODH-200004148-02.zip",
+      "bytes": 46572341,
+      "sha256": "6ade92191fa1576861a216627100414937f872296a20dc14389eb674378fffaa",
+      "count": 15104,
+      "parts": 59,
+      "index_sha256": "ec9733ec285494529eec0995b60f0452745ce26b65ad6049b85f0dfc0b107e6d"
+    },
+    {
+      "file": "CODH-200004148-03.zip",
+      "bytes": 28169094,
+      "sha256": "c6e70d85e88b67e0a9ac5e0a7ad5a4356165229e9cdd58ddaa4fa3c3370f0dc0",
+      "count": 8622,
+      "parts": 34,
+      "index_sha256": "6f5268135937c5451d9c20fc032f833bbb165176c181e9c6353871ee04414fe7"
+    }
+  ]
+}

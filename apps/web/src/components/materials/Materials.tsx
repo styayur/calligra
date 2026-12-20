@@ -6,7 +6,7 @@ import { cropGlyph, gridCrops, locateCrops, openScan, type Crop, type InkOptions
 import { locateHistorical, locateScroll } from '../../lib/historicalLocator'
 import { sha256 } from '../../lib/fontShaper'
 import { migrateGlyph, textCharacters, unicodeScript } from '../../lib/identity'
-import { readGlyphChunks, type GlyphPack } from '../../lib/glyphPacks'
+import { isReviewPack, readGlyphChunks, type GlyphPack } from '../../lib/glyphPacks'
 import { committedChunk, deletePrivateGlyph, enableGlyphPack, installGlyphPack, installedPacks, originalScan, privateGlyphs, PRIVATE_DATASET, removeGlyphPack, savePrivateGlyphs } from '../../lib/privateLibrary'
 import { saveFile } from '../../lib/download'
 import { CompanionControls } from '../editor/CompanionControls'
@@ -339,6 +339,9 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
             <button disabled={busy} onClick={() => void run(async () => { await removeGlyphPack(pack.id); await refresh() })}>{uiText("卸载")}</button>
           </li>)}
         </ul>
+        {packs.some(pack => isReviewPack(pack.id)) && <p className="field-hint">
+          {uiText("机器标注的研究包默认禁用。启用后请核对原页，集字时须明确选择此字库。")}
+        </p>}
         <label className="check-field"><input type="checkbox" checked={packApproved} onChange={(event) => setPackApproved(event.target.checked)} />{uiText("已核实分包来源与许可")}</label>
         <label>{uiText("安装本机字库分包")}<input type="file" multiple accept=".json" disabled={!packApproved || busy} onChange={(event) => {
           const files = Array.from(event.target.files ?? [])

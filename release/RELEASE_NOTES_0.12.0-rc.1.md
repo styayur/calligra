@@ -9,4 +9,6 @@ This is a signed release candidate. The latest stable release remains 0.11.0. Ba
 
 The app contains the small Japanese sample and separate digital fonts. Download and audit optional collections separately. Historical transcription, device coverage and aesthetic evaluation remain incomplete. No blind expert review or physical Android acceptance is claimed.
 
+The signed application delivery uses `SHA256SUMS.txt` and `release-manifest.json`. Additional study materials use a separate `Calligra-resources-SHA256SUMS.txt`. Consult the [Japanese volume catalogue and download instructions](https://github.com/styayur/calligra/blob/v0.12.0-rc.1/docs/CORPUS.md) and the [Chinese and Korean research pack guide](https://github.com/styayur/calligra/blob/v0.12.0-rc.1/docs/REGIONAL_012.md). The research packs start disabled. Check proposed readings against their pages before explicitly selecting one for composition.
+
 [Source and licence records](https://github.com/styayur/calligra/blob/v0.12.0-rc.1/docs/DATA_SOURCES.md) · [Measurements and limitations](https://github.com/styayur/calligra/blob/v0.12.0-rc.1/docs/CORPUS_AESTHETICS_012.md) · [Developer guide](https://github.com/styayur/calligra/blob/v0.12.0-rc.1/docs/EXTENSIONS.md)

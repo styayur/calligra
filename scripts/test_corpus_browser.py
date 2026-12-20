@@ -41,6 +41,11 @@ async () => {
   }
   const recheckMs = Math.round(performance.now() - recheck)
   const query = first.glyphs[0].character
+  const needsReview = ['review-cn-012','review-kr-012','review-jcg-012'].includes(first.pack.id)
+  if (needsReview) {
+    if ((await packedGlyphs(query, {}, {limit: 1})).length) throw Error('Review pack enabled automatically')
+    await enableGlyphPack(first.pack.id, true)
+  }
   const policy = {writing_tradition: first.glyphs[0].source.writing_tradition}
   const times = []
   for (let i=0; i<50; i++) {
@@ -58,7 +63,7 @@ async () => {
   const disabled = (await packedGlyphs(query, {}, {limit: 1})).length
   await enableGlyphPack(first.pack.id, true)
   const enabled = (await packedGlyphs(query, {}, {limit: 1})).length
-  return {count, chunks, elapsedMs, repeated, skipped, recheckMs,
+  return {count, chunks, elapsedMs, repeated, skipped, recheckMs, needsReview,
     lookupP50Ms: times[24], lookupP95Ms: times[47], selected: selected.length, page, disabled, enabled}
 }
 """

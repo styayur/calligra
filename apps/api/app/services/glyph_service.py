@@ -166,6 +166,7 @@ class GlyphService:
         designer: str | None = None,
         limit: int = 60,
         offset: int = 0,
+        exclude_provisional: bool = False,
     ) -> GlyphListResponse:
         statement = self._query(
             character=character,
@@ -186,6 +187,9 @@ class GlyphService:
             provenance_type=provenance_type,
             commercial_only=commercial_only, mode=mode, designer=designer,
         )
+        if exclude_provisional:
+            pack = func.coalesce(Glyph.metadata_json["pack_id"].as_string(), "")
+            statement = statement.where(pack.not_in(("review-cn-012", "review-kr-012", "review-jcg-012")))
         total = session.scalar(select(func.count()).select_from(statement.subquery())) or 0
         if writing_tradition == "Japanese":
             role_order = case(

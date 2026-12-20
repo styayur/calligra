@@ -15,6 +15,8 @@
   <a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 </p>
 
+[0.12.0-rc.1 · Corpus & Aesthetics · 语料与美学验收](docs/CORPUS_AESTHETICS_012.md) · [历史字库](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md)
+
 ## 作品示例
 
 [![中文草书长卷](docs/assets/screenshots/chinese-long-scroll.png)](docs/assets/screenshots/chinese-long-scroll.png)

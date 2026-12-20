@@ -18,6 +18,11 @@ export interface PackedGlyph extends Glyph {
   packId: string
 }
 
+// These collections contain machine suggestions, including their transcription.
+export function isReviewPack(id: unknown) {
+  return id === 'review-cn-012' || id === 'review-kr-012' || id === 'review-jcg-012'
+}
+
 /** An index is an integrity receipt. The user still verifies the publisher and rights. */
 export async function* readGlyphChunks(files: File[], options: {
   installed?: (pack: GlyphPack, digest: string, count: number) => Promise<number | undefined>
@@ -79,7 +84,8 @@ export async function parseGlyphPack(file: File): Promise<{ pack: GlyphPack; gly
       typeof value.source !== 'string' || !value.source.trim() || value.source.length > 256 ||
       !Array.isArray(value.glyphs) || !value.glyphs.length || value.glyphs.length > 256)
     throw new Error(uiText("无效的字库分包清单"))
-  const pack = { id: value.id, name: value.name.trim(), version: value.version, source: value.source.trim(), enabled: true, count: 0 }
+  const pack = { id: value.id, name: value.name.trim(), version: value.version, source: value.source.trim(),
+    enabled: !isReviewPack(value.id), count: 0 }
   const project = validateProject({
     version: 2,
     canvas: { width: 100, height: 100, background: '#ffffff' },

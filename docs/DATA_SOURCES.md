@@ -4,6 +4,16 @@ This file records what was actually integrated and why other links were not trea
 
 ## Integrated
 
+### Corpus & Aesthetics candidate
+
+The [six-book CODH audit](CORPUS.md) includes source URLs, SHA-256 pins, rejected crops, attribution and reuse conditions. The 229,619 surviving PNGs represent 3,205 transcription labels from 951 corrected pages. All 22 local volumes retain the original book identifiers, CC BY-SA 4.0 notice and crop history.
+
+The [Lanting adapter](EXTENSIONS.md#reproduce-an-independent-source-import) reads the [Commons image and public-domain record](https://commons.wikimedia.org/wiki/File:LantingXu.jpg#Licensing) of the [Palace Museum object](https://www.dpm.org.cn/collection/handwriting/228279.html). This is the Shenlong copy. Attribution to Feng Chengsu is disputed. The 97 manually selected coordinates, page digest and attribution are in the [annotation file](../tests/fixtures/historical-page/lanting-manifest.json). Red-channel paper and seal suppression changes the pixels. Retain the source image and consult local reuse rules for faithful reproductions. The [Cold Food test](HISTORICAL_OCR.md) is reserved for evaluation.
+
+The [regional audit](REGIONAL_012.md) separates Chinese calligraphy and rubbings from a Korean woodblock edition in literary Chinese. Keep each archive's manifest, credits, page references and derivative notices with its crops. Both collections carry provisional machine readings. The browser installs them disabled. Enabling them permits search and comparison. Choose their dataset explicitly for automatic composition. The Python v1 works route also requires that selection.
+
+No material from the [TKH and MTH research datasets](https://github.com/HCIILAB/TKH_MTH_Datasets_Release) was redistributed because of noncommercial research terms. An [AI Hub catalogue entry](https://aihub.or.kr/aihubdata/data/view.do?currMenu=115&dataSetSn=504&topMenu=100) alone does not establish redistribution rights for this project. Model code, weights and training data have separate provenance. See [local recognition profiles](HISTORICAL_OCR.md#upstream-options-and-rights).
+
 ### Regional study packs
 
 Development builds provide four optional historical studies for review. Run

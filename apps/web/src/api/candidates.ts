@@ -4,6 +4,7 @@ import { fontGlyphs } from './fonts'
 import type { Glyph } from '../types'
 import { candidateCompatible, type CandidatePolicy } from '../lib/candidatePolicy'
 import { historicalGlyphs } from './historical'
+import { isReviewPack } from '../lib/glyphPacks'
 import { installedPacks, packedGlyphs, privateGlyphs } from '../lib/privateLibrary'
 export type CandidateSource = 'fonts' | 'original' | 'all' | 'fallback' | 'private'
 export interface CandidatePage {
@@ -27,7 +28,8 @@ export async function candidatePage(
     return { items: items.slice(offset, offset + limit), hasMore: offset + limit < items.length, warning: '' }
   }
   const packedPage = () => packedGlyphs(character, policy, {
-    offset, limit: limit + 1, matches: (g) => !style || g.source.style === style,
+    offset, limit: limit + 1, matches: (g) =>
+      (!isReviewPack(g.metadata?.pack_id) || policy.dataset === g.source.dataset) && (!style || g.source.style === style),
   })
   if ((source === 'all' || source === 'original') && policy.dataset) {
     const pack = (await installedPacks().catch(() => [])).find((pack) => pack.name === policy.dataset)
@@ -75,7 +77,8 @@ function catalogPage(
       ...(fonts.status === 'fulfilled' ? fonts.value : []),
       ...(library.status === 'fulfilled'
         ? library.value.items.filter(
-            (g) => g.provenance.type === (source === 'fallback' ? 'fallback' : 'original') && g.source.dataset !== 'Demo' && candidateCompatible(g, policy),
+            (g) => g.provenance.type === (source === 'fallback' ? 'fallback' : 'original') && g.source.dataset !== 'Demo' &&
+              (!isReviewPack(g.metadata?.pack_id) || policy.dataset === g.source.dataset) && candidateCompatible(g, policy),
           )
         : []),
       ...(historical.status === 'fulfilled' ? historical.value : []),

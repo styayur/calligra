@@ -6,6 +6,7 @@
   "备份记录过多，请单独备份个人字形。": "Too many records. Back up personal glyphs separately.",
   "已暂停。重新选择同一组文件即可继续。": "Paused. Select the same files again to resume.",
   "已校验并跳过": "Verified and skipped",
+  "机器标注的研究包默认禁用。启用后请核对原页，集字时须明确选择此字库。": "Packs with machine readings start disabled. After enabling, check the original page and select the pack explicitly to compose with it.",
   "暂停安装": "Pause installation",
   "下载历史字库": "Download historical packs",
   "已安装分包": "Chunks installed",
