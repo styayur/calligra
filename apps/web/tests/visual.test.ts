@@ -6,9 +6,10 @@ import {
   experimentalDifference,
 } from '../src/lib/visual'
 import { selectSequence } from '../src/lib/beam'
-import { layoutText } from '../src/lib/composition'
+import { layoutText, placeGlyph } from '../src/lib/composition'
 import { balanceRollPage, paginateRoll, rollArtwork, rollGrid, zipFiles } from '../src/lib/longRoll'
-import { balanceTrack, transitionCost } from '../src/lib/opticalFlow'
+import { balanceOriginals, balanceTrack, isFlowCharacter, transitionCost } from '../src/lib/opticalFlow'
+import { neighboringCrops, sourceCrop } from '../src/lib/inkGeometry'
 import type { Glyph } from '../src/types'
 const n = 64
 const field = (test: (x: number, y: number) => boolean) =>
@@ -112,6 +113,12 @@ const pickPair = (lineStarts: Set<number>) => selectSequence(['上', '下'], new
 assert.deepEqual(await pickPair(new Set()), ['anchor', 'b'])
 assert.deepEqual(await pickPair(new Set([1])), ['anchor', 'a'], 'no transition cost across lines')
 assert.equal(transitionCost(square, square, true, regular, undefined), 0)
+const historical = { ...regular, source_role: 'historical-original' as const }
+const pale = extractVisualProfile(Float32Array.from(field((x, y) => x >= 16 && x < 48 && y >= 16 && y < 48), v => v * .5))
+assert.ok(transitionCost(square, pale, true, historical, historical) > 0)
+assert.equal(transitionCost(square, pale, true, historical, undefined), 0)
+assert.ok(isFlowCharacter('〲', true))
+assert.ok(!isFlowCharacter('〲', false) && !isFlowCharacter('、', true))
 const left = extractVisualProfile(field((x, y) => x >= 6 && x < 38 && y >= 16 && y < 48))
 const short = extractVisualProfile(field((x, y) => x >= 16 && x < 48 && y >= 26 && y < 38))
 const cells = [left, square, short, square].map((profile, i) => ({
@@ -131,6 +138,68 @@ const glyph: Glyph = { id: 'source', character: '山', source: regular, provenan
   transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, skewX: 0, skewY: 0 },
   appearance: { opacity: 1, blendMode: 'multiply' },
   asset: { type: 'raster', width: 32, height: 32, bbox: [0, 0, 32, 32], url: '/sample.png' } }
+const scan = (id: string, box: number[], digest = 'a'.repeat(64)): Glyph => ({
+  ...glyph, id, metadata: { page_sha256: digest, source_bbox: box, page_size: [1024, 2048] },
+})
+const first = scan('source', [40, 20, 90, 90])
+const next = scan('next', [36, 112, 110, 88])
+const distant = scan('distant', [390, 880, 110, 88])
+const own = sourceCrop(first), near = sourceCrop(next)
+assert.ok(neighboringCrops(own, near, true))
+assert.ok(!neighboringCrops(near, own, true))
+assert.ok(!neighboringCrops(own, near, false))
+assert.ok(!neighboringCrops(own, sourceCrop(distant), true))
+assert.ok(!neighboringCrops(own, sourceCrop(scan('other', [36, 112, 110, 88], 'b'.repeat(64))), true))
+assert.equal(sourceCrop({ ...first, provenance: { type: 'font' } }), undefined)
+assert.equal(sourceCrop(scan('forged', [40, 20, 90, 90], 'page-1')), undefined)
+for (const box of [[1, 2], [0, 0, 0, 100], [0, 1, 1025, 2], [NaN, 0, 2, 5], [-1, 0, 2, 3]])
+  assert.equal(sourceCrop(scan('bad', box)), undefined)
+const candidate = (glyph: Glyph) => ({ id: glyph.id, profile: square, character: '山', glyph })
+const choose = (reset: boolean) => selectSequence(['山', '山'], new Map(), [left], {
+  choicesAt: [[candidate(first)], [candidate(distant), candidate(next)]],
+  width: 4, variation: 0, lineStarts: reset ? new Set([1]) : undefined, flow,
+})
+assert.deepEqual(await choose(false), ['source', 'next'], 'prefer scan neighbors over ID order')
+assert.deepEqual(await choose(true), ['source', 'distant'], 'source continuity stops at column breaks')
+const forbidden = { ...next, source: { ...next.source, writing_tradition: 'Japanese' } }
+const allowed = (g: Glyph) => candidate({ ...g, source: { ...g.source, writing_tradition: 'Chinese' } })
+assert.deepEqual(await selectSequence(['山', '山'], new Map(), [left], {
+  choicesAt: [[allowed(first)], [allowed(distant), candidate(forbidden)]],
+  width: 4, variation: 0, policy: { writing_tradition: 'Chinese' }, flow,
+}), ['source', 'distant'], 'a near source cannot override the requested tradition')
+assert.deepEqual(await selectSequence(['山', '山'], new Map(), [left], {
+  choicesAt: [[candidate(first)], [candidate(distant), candidate(next)]],
+  width: 4, variation: 0, flow: { vertical: true, intensity: 0 },
+}), ['source', 'distant'], 'zero intensity disables the source preference')
+
+// A real scan may have highly unequal crop sizes. Verify rhythmic spacing
+// and the guaranteed minimum raster clearance in both directions.
+for (const vertical of [true, false]) {
+  const track = Array.from({ length: 24 }, (_, i) => {
+    const side = i % 3 ? .86 : .38
+    const x = vertical ? .5 : .5 + 1.13 * i
+    const y = vertical ? .5 + 1.13 * i : .5
+    return { x, y, cellX: x, cellY: y, cellWidth: 1, cellHeight: 1, width: vertical ? .86 : side,
+      height: vertical ? side : .86, crop: i % 3 ? own : near, profile: i % 3 ? square : short }
+  })
+  const result = balanceTrack(track, vertical, 1)
+  assert.deepEqual(result, balanceTrack(track, vertical, 1))
+  assert.deepEqual(balanceTrack(track, vertical, 0), track.map(({ x, y }) => ({ x, y, scale: 1 })))
+  let last = 0
+  for (const [i, { x, y, scale }] of result.entries()) {
+    const along = vertical ? y : x
+    const half = (vertical ? track[i].height : track[i].width) * scale / 2
+    assert.ok(along - half >= last + (i ? .15 : .01) - 1e-8, 'respect inter-cell gap and gutter')
+    assert.ok(Math.abs((vertical ? x : y) - .5) + .43 * scale <= .491)
+    last = along + half
+  }
+  assert.ok(last <= 23 * 1.13 + .991)
+}
+const split = [placeGlyph(first, 50, 50, 100), undefined, placeGlyph(next, 50, 250, 100)]
+balanceOriginals(split, new Map([['source', left], ['next', short]]), true, 100)
+assert.deepEqual(split.map(g => g?.transform.y), [50, undefined, 250], 'keep restoration space clear')
+assert.equal(split[0]?.asset.url, first.asset.url)
+assert.equal(first.transform.x, 0)
 for (const vertical of [false, true]) {
   const options = { rows: 12, columns: 8, vertical, punctuation: false }
   const [page] = paginateRoll('山缺山', options)

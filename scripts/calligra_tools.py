@@ -2,12 +2,14 @@
 import argparse
 from http.client import HTTPConnection
 import json
+import re
 import sys
 from urllib.parse import urlencode
 
 TOOLS = {
     "find_variants_v1": ("GET", "/api/v1/variants"),
     "search_glyphs_v1": ("GET", "/api/v1/glyphs"),
+    "read_glyph_v1": ("GET", "/api/v1/glyphs/"),
     "create_artwork_v1": ("POST", "/api/v1/works"),
 }
 
@@ -20,7 +22,13 @@ def invoke(port: int, request: dict) -> tuple[int, dict]:
     if not isinstance(arguments, dict):
         raise ValueError("arguments must be an object")
     body = None
-    if method == "GET":
+    if request["tool"] == "read_glyph_v1":
+        glyph_id = arguments.get("glyph_id")
+        if (set(arguments) != {"glyph_id"} or not isinstance(glyph_id, str)
+                or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}", glyph_id)):
+            raise ValueError("Expected a single stored glyph_id")
+        path += glyph_id
+    elif method == "GET":
         path += "?" + urlencode(arguments)
     else:
         body = json.dumps(arguments, allow_nan=False).encode()

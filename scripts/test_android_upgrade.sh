@@ -48,6 +48,11 @@ launch baseline
 adb shell dumpsys package "$package" > "$evidence/baseline-package.txt"
 grep -q 'versionName=0\.10\.0' "$evidence/baseline-package.txt"
 
+adb install -r work/android-stable/CalligraphyStudio-Android-0.11.0.apk | tee "$evidence/stable-install.txt"
+launch stable
+adb shell dumpsys package "$package" > "$evidence/stable-package.txt"
+grep -q 'versionName=0\.11\.0' "$evidence/stable-package.txt"
+
 adb install -r "$candidate" | tee "$evidence/upgrade-install.txt"
 launch candidate
 adb shell dumpsys package "$package" > "$evidence/candidate-package.txt"

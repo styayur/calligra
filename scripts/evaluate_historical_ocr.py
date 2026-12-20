@@ -107,7 +107,9 @@ def main():
         groups[f"chinese_{index}"] = ("ppocr_zh", page_samples(manifest, image))
     if args.codh:
         from build_codh_pack import BOOKS
-        for book, (_, _, digest) in BOOKS.items():
+        # Preserve the original three-book sampling frame as the corpus grows.
+        for book in ("200003803", "200014740", "200015779"):
+            digest = BOOKS[book][2]
             groups[book] = ("koten_ja", book_samples(args.codh / f"{book}.zip", digest))
     results = {}
     for name, (language, samples) in groups.items():

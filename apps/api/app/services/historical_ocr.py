@@ -1,7 +1,7 @@
 """Opt-in single-crop recognizers. No downloads, training or persistence at runtime."""
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -57,6 +57,15 @@ PROFILES = {
         r"\p{Script=Han}", 65,
     ),
 }
+# The brush profiles share the mobile alphabet. The upstream server model's
+# character_dict has the same 18,383 entries in the same order.
+PROFILES["ppocr_ink_zh"] = replace(
+    PROFILES["ppocr_zh"], name="PP-OCRv5 mobile (brush, Nakamura ONNX)", threshold=85,
+)
+PROFILES["ppv5_srv_zh"] = replace(
+    PROFILES["ppocr_ink_zh"], name="PP-OCRv5 server (brush, PaddlePaddle ONNX)", threshold=75,
+    model=Asset("PP-OCRv5_server_rec.onnx", 84503027, "d9dc333c9c7b042c6dffb8e33d72b6f65c9c1d463d0a3c2f78174fea55e94752"),
+)
 
 # Keep simultaneous local requests from creating many model sessions.
 _inference = Lock()
@@ -86,6 +95,13 @@ def _normalize(image: Image.Image) -> Image.Image | None:
         gray = ImageOps.invert(gray)
     gray = gray.point(lambda x: min(255, int(x * 1.12)))
     return ImageOps.expand(gray, border=max(1, round(max(image.size) * .06)), fill=255)
+
+
+def _brush(image: Image.Image) -> Image.Image | None:
+    # Vermilion marks are close to paper in red. Use a steeper contrast
+    # curve for the remaining ink without changing the saved original.
+    gray = _normalize(image.convert("RGB").getchannel("R"))
+    return gray.point(lambda x: max(0, min(255, (x - 64) * 1.67))) if gray is not None else None
 
 
 def _probability(logits):
@@ -159,6 +175,7 @@ def recognize(images: Iterable[Image.Image], language: str, root: Path):
     except ImportError as error:
         raise ValueError("Install the optional historical OCR runtime") from error
     raw = profile.alphabet.read(root)
+    normalize = _normalize
     if language == "koten_ja":
         # The pinned YAML stores the entire charset on one JSON-quoted line.
         alphabet = json.loads(raw.decode("utf-8").split("charset_train: ", 1)[1])
@@ -166,9 +183,11 @@ def recognize(images: Iterable[Image.Image], language: str, root: Path):
     else:
         alphabet = json.loads(raw)
         decode = _hanmun
-        if language == "ppocr_zh":
+        if language in ("ppocr_zh", "ppocr_ink_zh", "ppv5_srv_zh"):
             alphabet.append(" ")
             decode = _paddle
+            if language != "ppocr_zh":
+                normalize = _brush
     with _inference:
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
@@ -179,7 +198,7 @@ def recognize(images: Iterable[Image.Image], language: str, root: Path):
                                        providers=["CPUExecutionProvider"])
         suggestions = []
         for image in images:
-            normalized = _normalize(image)
+            normalized = normalize(image)
             text, score = decode(session, normalized, alphabet) if normalized is not None else ("", 0.)
             suggestions.append(_suggestion(profile, text, score))
     return {

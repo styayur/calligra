@@ -15,6 +15,8 @@
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
+[0.12.0-rc.1 · Corpus & Aesthetics · 평가 결과](docs/CORPUS_AESTHETICS_012.md) · [역사 자형 자료](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md)
+
 ## 작품 예시
 
 [![한글 세로쓰기](docs/assets/screenshots/korean-vertical.png)](docs/assets/screenshots/korean-vertical.png)

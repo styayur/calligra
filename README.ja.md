@@ -15,6 +15,8 @@
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ko.md">한국어</a>
 </p>
 
+[0.12.0-rc.1 · Corpus & Aesthetics · 評価結果](docs/CORPUS_AESTHETICS_012.md) · [歴史字形集](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md)
+
 ## 作品例
 
 [![仮名の縦書き](docs/assets/screenshots/japanese-kana.png)](docs/assets/screenshots/japanese-kana.png)

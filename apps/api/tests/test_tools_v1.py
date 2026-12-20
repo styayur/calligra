@@ -27,6 +27,28 @@ class ExamplePlugin:
         yield json.dumps(example()).encode()
 
 
+def test_unreviewed_pack_requires_explicit_selection(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.config import Settings
+    from app.main import create_app
+
+    class ReviewPlugin:
+        def chunks(self):
+            yield json.dumps(dict(example(), id="review-cn-012")).encode()
+
+    settings = Settings(database_url=f"sqlite:///{(tmp_path / 'review.db').as_posix()}",
+                        assets_dir=tmp_path / "assets", seed_demo=False, seed_fonts=False,
+                        seed_cursive=False, auto_index_embeddings=False, fetch_remote_hanzi=False)
+    app = create_app(settings)
+    with TestClient(app) as client:
+        importer = GlyphImporter(AssetStore(settings.assets_dir), app.state.db)
+        assert importer.import_provider(PackProviderV1(ReviewPlugin())).imported == 3
+        request = {"text": "君墓銘", "writing_tradition": "Chinese", "work": example()["glyphs"][0]["source"]["work"]}
+        assert client.post("/api/v1/works", json=request).json()["resolved_characters"] == 0
+        request["dataset"] = example()["name"]
+        assert client.post("/api/v1/works", json=request).json()["resolved_characters"] == 3
+
+
 def test_real_historical_extension_and_work(client):
     app = client.app
     importer = GlyphImporter(AssetStore(app.state.settings.assets_dir), app.state.db)

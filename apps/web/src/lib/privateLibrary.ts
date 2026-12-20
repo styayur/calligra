@@ -92,8 +92,22 @@ export async function deletePrivateGlyph(id: string) {
   }
 }
 
-export function installedPacks() {
-  return read<GlyphPack[]>('packs', (store) => store.getAll())
+// This local acceleration hint never enters a portable backup. Old and
+// restored schema-2 packs get a full verification on the next update.
+type LocalPack = GlyphPack & { committed?: Record<string, number> }
+
+function portablePack({ committed: _, ...pack }: LocalPack): GlyphPack {
+  return pack
+}
+
+export async function installedPacks() {
+  return (await read<LocalPack[]>('packs', (store) => store.getAll())).map(portablePack)
+}
+
+export async function committedChunk(pack: GlyphPack, digest: string, count: number) {
+  const local = await read<LocalPack | undefined>('packs', store => store.get(pack.id))
+  if (local && local.version === pack.version && local.name === pack.name && local.source === pack.source &&
+      local.committed?.[digest] === count) return local.count
 }
 
 async function packTransaction<T>(mode: IDBTransactionMode, run: (
@@ -145,11 +159,11 @@ export function packedGlyphs(character?: string, policy: CandidatePolicy = {},
   })
 }
 
-export function installGlyphPack(pack: GlyphPack, records: PackedGlyph[]) {
+export function installGlyphPack(pack: GlyphPack, records: PackedGlyph[], digest?: string) {
   return packTransaction<number>('readwrite', (packs, glyphs, finish, fail) => {
     const request = packs.get(pack.id)
     request.onsuccess = () => {
-      const previous = request.result as GlyphPack | undefined
+      const previous = request.result as LocalPack | undefined
       if (previous && (previous.version !== pack.version || previous.name !== pack.name || previous.source !== pack.source)) {
         fail(new Error(uiText("此字库已安装不同版本或来源，请先卸载")))
         return
@@ -160,11 +174,46 @@ export function installGlyphPack(pack: GlyphPack, records: PackedGlyph[]) {
           fail(new Error(uiText("字库名称已使用")))
           return
         }
-        for (const glyph of records) glyphs.put(glyph)
-        const count = glyphs.index('packId').count(pack.id)
-        count.onsuccess = () => {
-          packs.put({ ...pack, enabled: previous?.enabled ?? true, count: count.result })
-          finish(count.result)
+        const unique = new Map(records.map(record => [record.id, record]))
+        if (!unique.size || [...unique.values()].some(record => record.packId !== pack.id)) {
+          fail(new Error(uiText("无效的字库分包清单")))
+          return
+        }
+        // One bounded batch of key-only checks instead of recounting the whole
+        // library for every part. IndexedDB serializes concurrent writers.
+        let remaining = unique.size
+        let count = previous?.count ?? 0
+        let overlap = false
+        const done = () => {
+          if (--remaining) return
+          // An actual change of rights or metadata invalidates older proofs.
+          const committed = !overlap && previous?.committed ? previous.committed : {}
+          if (digest && /^[a-f0-9]{64}$/.test(digest)) committed[digest] = unique.size
+          packs.put({ ...portablePack(pack), enabled: previous?.enabled ?? pack.enabled, count, committed })
+          finish(count)
+        }
+        for (const record of unique.values()) {
+          const key = glyphs.getKey(record.id)
+          key.onsuccess = () => {
+            if (key.result === undefined) {
+              count++
+              glyphs.add(record)
+              done()
+              return
+            }
+            const old = glyphs.get(record.id)
+            old.onsuccess = () => {
+              if (old.result?.packId !== pack.id) {
+                fail(new Error(uiText("无效的字库分包清单")))
+                return
+              }
+              if (JSON.stringify(old.result) !== JSON.stringify(record)) {
+                overlap = true
+                glyphs.put(record)
+              }
+              done()
+            }
+          }
         }
       }
     }
@@ -227,7 +276,7 @@ export async function snapshotLibrary(includePacks = true, maxRows = Infinity): 
       tx.oncomplete = () => resolve({
         glyphs: glyphs.result,
         scans: files.result.map((file, index) => ({ checksum: String(keys.result[index]), file })),
-        packs: packs?.result ?? [],
+        packs: (packs?.result ?? []).map(portablePack),
         packedGlyphs: packed?.result ?? [],
       })
     })
@@ -253,7 +302,8 @@ export async function restoreLibrary(contents: LibraryContents): Promise<void> {
           if (existing.result === undefined) {
             if (store.keyPath) store.add(value)
             else store.add(value, id)
-          } else if (!(value instanceof Blob) && JSON.stringify(existing.result) !== JSON.stringify(value)) {
+          } else if (!(value instanceof Blob) &&
+            JSON.stringify(store.name === 'packs' ? portablePack(existing.result) : existing.result) !== JSON.stringify(value)) {
             conflict = true
             tx.abort()
           }
@@ -271,7 +321,7 @@ export async function restoreLibrary(contents: LibraryContents): Promise<void> {
             tx.abort()
             return
           }
-          merge(tx.objectStore('packs'), pack.id, pack)
+          merge(tx.objectStore('packs'), pack.id, portablePack(pack))
         }
       }
       for (const item of contents.packedGlyphs) merge(tx.objectStore('packedGlyphs'), item.id, item)

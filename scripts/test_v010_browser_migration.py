@@ -17,7 +17,7 @@ def download(page, label):
     return Path(event.value.path()).read_bytes()
 
 
-def exercise(base, current):
+def exercise(base, current, baseline_version="0.10.0"):
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(server.app), **kwargs)
@@ -34,13 +34,14 @@ def exercise(base, current):
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            return upgrade(f"http://127.0.0.1:{server.server_port}/", partial(setattr, server, "app", current))
+            return upgrade(f"http://127.0.0.1:{server.server_port}/", partial(setattr, server, "app", current), baseline_version)
         finally:
             server.shutdown()
             worker.join()
 
 
-def upgrade(url, switch):
+def upgrade(url, switch, baseline_version):
+    candidate_version = json.loads((Path(__file__).resolve().parents[1] / "release/version.json").read_bytes())["version"]
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         context = browser.new_context(locale="zh-CN", viewport={"width": 1440, "height": 960},
@@ -48,7 +49,7 @@ def upgrade(url, switch):
         page = context.new_page()
         page.on("dialog", lambda dialog: dialog.accept())
         page.goto(url)
-        assert page.request.get(url + "build-meta.json").json()["version"] == "0.10.0"
+        assert page.request.get(url + "build-meta.json").json()["version"] == baseline_version
         page.get_by_label("集字内容").fill("明月")
         page.get_by_role("button", name="生成作品", exact=True).click()
         expect(page.locator(".composer .feedback")).to_contain_text("已排入 2 字")
@@ -66,7 +67,7 @@ def upgrade(url, switch):
 
         switch()
         page.reload()
-        assert page.request.get(url + "build-meta.json").json()["version"] == "0.11.0"
+        assert page.request.get(url + "build-meta.json").json()["version"] == candidate_version
         expect(page.get_by_label("集字内容")).to_have_value("明月")
         assert json.loads(project)["glyphs"] == json.loads(download(page, "保存项目"))["glyphs"]
         page.locator('input[type=file]').set_input_files(
@@ -80,17 +81,18 @@ def upgrade(url, switch):
         reexported = download(page, "导出个人字库备份")
         assert json.loads(library) == json.loads(reexported)
         browser.close()
-    return {"from": "0.10.0", "to": "0.11.0", "glyphs": len(reopened["glyphs"]),
+    return {"from": baseline_version, "to": candidate_version, "glyphs": len(reopened["glyphs"]),
             "library_sha256": sha256(reexported).hexdigest(), "round_trip": True}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--baseline-version", choices=["0.10.0", "0.11.0"], default="0.10.0")
     parser.add_argument("--current", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    receipt = exercise(args.baseline.resolve(), args.current.resolve())
+    receipt = exercise(args.baseline.resolve(), args.current.resolve(), args.baseline_version)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(receipt)

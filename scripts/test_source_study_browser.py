@@ -17,6 +17,8 @@ def exercise(page, url, folder, screenshot, regional):
     page.context.set_offline(True)
     picker.set_input_files([index, chunk])
     expect(page.get_by_text("北魏王君墓誌碑額墨拓本 · 1 · 3 字形")).to_be_visible()
+    picker.set_input_files([index, chunk])
+    expect(page.locator("form > [role=status]")).to_contain_text("已校验并跳过 1")
     bad = chunk.read_bytes().replace(b"page", b"paGe", 1)
     assert bad != chunk.read_bytes()
     picker.set_input_files([dict(name=p.name, mimeType="application/json",

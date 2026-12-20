@@ -27,6 +27,136 @@ function overlap(a: Crop, b: Crop) {
   return w * h / (a.width * a.height + b.width * b.height - w * h)
 }
 
+// A broad projection peak represents a column. Its repeated spacing is a
+// better estimate of character size than the aspect ratio of a long scroll.
+function columnPitch(counts: Uint32Array, height: number) {
+  const average = counts.reduce((sum, n) => sum + n, 0) / counts.length
+  const centered = Float64Array.from(counts, n => n - average)
+  const limit = Math.min(Math.floor(counts.length / 2), Math.round(height / 3))
+  const correlation = new Float64Array(limit + 1)
+  for (let gap = 0; gap <= limit; gap++)
+    for (let i = gap; i < counts.length; i++) correlation[gap] += centered[i] * centered[i - gap]
+  let pitch = 0
+  for (let i = Math.max(8, Math.round(height / 30)); i < limit; i++) {
+    if (correlation[i] > correlation[i - 1] && correlation[i] >= correlation[i + 1] &&
+        correlation[i] > (pitch ? correlation[pitch] : .15 * correlation[0])) pitch = i
+  }
+  return pitch
+}
+
+function columns(counts: Uint32Array, height: number, pitch: number) {
+  const projection = new Float64Array(counts.length)
+  const radius = Math.max(1, Math.round(pitch / 12))
+  for (let x = 0; x < counts.length; x++) {
+    for (let i = Math.max(0, x - radius); i <= Math.min(counts.length - 1, x + radius); i++)
+      projection[x] += counts[i]
+  }
+  const peaks: number[] = []
+  for (let x = 1; x < projection.length - 1; x++) {
+    if (projection[x] > height * .045 * (2 * radius + 1) &&
+        projection[x] > projection[x - 1] && projection[x] >= projection[x + 1]) peaks.push(x)
+  }
+  const centers: number[] = []
+  for (const x of peaks.sort((a, b) => projection[b] - projection[a])) {
+    if (centers.every(other => Math.abs(x - other) >= .65 * pitch)) centers.push(x)
+  }
+  centers.sort((a, b) => a - b)
+  function valley(left: number, right: number) {
+    let best = left
+    for (let i = left + 1; i < right; i++) if (projection[i] < projection[best]) best = i
+    return best
+  }
+  const edges = centers.map((x, i) => valley(Math.max(0, Math.round(x - .65 * pitch),
+    i ? Math.round(centers[i - 1] + .2 * pitch) : 0), Math.round(x - .2 * pitch)))
+  return centers.map((x, i) => {
+    const limit = Math.min(counts.length, Math.round(x + .65 * pitch))
+    const right = edges[i + 1] <= limit ? edges[i + 1] :
+      valley(Math.min(limit, Math.round(x + .2 * pitch)), limit)
+    return { left: edges[i], right }
+  }).reverse()
+}
+
+// Dynamic programming permits short characters and long descenders. The
+// soft height penalty competes with the cost of cutting through a stroke.
+function rowBreaks(rows: Uint32Array, pitch: number) {
+  const expected = .8 * pitch
+  const cost = new Float64Array(rows.length + 1)
+  const previous = new Uint32Array(rows.length + 1)
+  for (let end = 1; end <= rows.length; end++) {
+    const first = Math.max(0, Math.round(end - 1.8 * expected))
+    const last = Math.max(1, Math.round(end - .35 * expected))
+    let best = Infinity
+    for (let start = first; start < last; start++) {
+      const candidate = cost[start] + ((end - start) / expected - 1) ** 2
+      if (candidate < best) {
+        previous[end] = start
+        best = candidate
+      }
+    }
+    cost[end] = best + (end === rows.length ? 0 : 7 * Math.min(rows[end - 1], rows[end]) / pitch)
+  }
+  const breaks = [rows.length]
+  for (let y = rows.length; y; y = previous[y]) breaks.push(previous[y])
+  return breaks.reverse()
+}
+
+/** Vertical scrolls, right to left. Red-channel contrast suppresses many vermilion seals. */
+export function locateScroll(image: ImageData, options: Pick<InkOptions, 'threshold' | 'polarity'>): Crop[] {
+  if (!Number.isFinite(options.threshold) || options.threshold < 0 || options.threshold > 100)
+    throw new Error(uiText("阈值必须在 0 至 100 之间"))
+  const step = Math.ceil(Math.max(image.width, image.height) / 2000)
+  const width = Math.ceil(image.width / step), height = Math.ceil(image.height / step)
+  if (height < 64 || width < height) return []
+  const red = new Uint8Array(width * height)
+  const mask = new Uint8Array(red.length), scratch = new Uint8Array(red.length)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = 4 * (y * image.width + x) * step
+      const value = 255 - Math.round((255 - image.data[i]) * image.data[i + 3] / 255)
+      red[y * width + x] = options.polarity === 'light' ? 255 - value : value
+    }
+  }
+  mean(red, mask, scratch, width, height, Math.round(height / 20))
+  for (let i = 0; i < red.length; i++) {
+    const threshold = (40 + options.threshold) * Math.min(1, mask[i] / 160)
+    mask[i] = mask[i] - red[i] > threshold ? 255 : 0
+  }
+  mean(mask, red, scratch, width, height, 1)
+  const counts = new Uint32Array(width)
+  for (let i = 0; i < mask.length; i++) {
+    mask[i] = red[i] >= 128 ? 1 : 0
+    counts[i % width] += mask[i]
+  }
+  const pitch = columnPitch(counts, height)
+  if (!pitch) return []
+  const result: Crop[] = []
+  for (const { left, right } of columns(counts, height, pitch)) {
+    const rows = new Uint32Array(height)
+    for (let y = 0; y < height; y++)
+      for (let x = left; x < right; x++) rows[y] += mask[y * width + x]
+    const breaks = rowBreaks(rows, pitch)
+    for (let i = 1; i < breaks.length; i++) {
+      let l = right, r = left, t = height, b = 0, ink = 0
+      for (let y = breaks[i - 1]; y < breaks[i]; y++) {
+        for (let x = left; x < right; x++) {
+          if (!mask[y * width + x]) continue
+          l = Math.min(l, x)
+          r = Math.max(r, x + 1)
+          t = Math.min(t, y)
+          b = Math.max(b, y + 1)
+          ink++
+        }
+      }
+      if (ink < pitch * pitch * .016 || Math.min(r - l, b - t) < .1 * pitch) continue
+      const pad = Math.max(1, Math.round(.04 * pitch))
+      const x = Math.max(0, l - pad) * step, y = Math.max(0, t - pad) * step
+      result.push({ x, y, width: Math.min(image.width, (r + pad) * step) - x,
+        height: Math.min(image.height, (b + pad) * step) - y })
+    }
+  }
+  return result
+}
+
 /** Irregular scan proposals. Photos, illustrations and registration marks also produce boxes. */
 export function locateHistorical(image: ImageData, options: Pick<InkOptions, 'threshold' | 'polarity'>, vertical: boolean): Crop[] {
   if (!Number.isFinite(options.threshold) || options.threshold < 0 || options.threshold > 100)

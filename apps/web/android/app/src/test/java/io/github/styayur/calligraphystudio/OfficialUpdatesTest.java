@@ -17,6 +17,9 @@ public class OfficialUpdatesTest {
         assertTrue(OfficialUpdates.compareVersions("0.8.1", "0.9.0") < 0);
         assertThrows(IllegalArgumentException.class, () -> OfficialUpdates.compareVersions("0.10.0-rc.1", "0.9.0"));
         assertThrows(IllegalArgumentException.class, () -> OfficialUpdates.compareVersions("0.090.0", "0.9.0"));
+        assertTrue(OfficialUpdates.compareVersions("0.12.0", "0.12.0-rc.1") > 0);
+        assertTrue(OfficialUpdates.compareVersions("0.11.0", "0.12.0-rc.1") < 0);
+        assertThrows(IllegalArgumentException.class, () -> OfficialUpdates.compareVersions("0.12.0", "0.12.0-rc.0"));
     }
     @Test
     public void onlyOfficialHttpsRedirectHostsAreAllowed() throws Exception {

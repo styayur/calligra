@@ -12,7 +12,7 @@ from PIL import Image
 
 from app.providers.base import RawGlyphRecord
 from app.providers.codh import CODH_RIGHTS
-from app.providers.pack_v1 import PackV1
+from app.providers.pack_v1 import LocalChunks, PackProviderV1, PackV1
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 import build_codh_pack as codh
@@ -65,6 +65,7 @@ def test_bounded_chunks_and_atomic_install(tmp_path, monkeypatch):
     items = [dict(glyph, id=str(i), variant={"id": str(i), "type": "historical"}) for i in range(257)]
     result = packs.write_pack(out, items, **args)
     assert [part["count"] for part in result["chunks"]] == [256, 1]
+    assert len(list(PackProviderV1(LocalChunks([out])).iter_records())) == 257
     with pytest.raises(FileExistsError):
         packs.write_pack(out, items, **args)
     monkeypatch.setattr(packs, "MAX_BYTES", result["chunks"][1]["bytes"])
@@ -145,3 +146,32 @@ def test_archive_resume_checks_ranges_and_digest(tmp_path, monkeypatch):
         import_codh.download(url, "f" * 64, destination)
     assert destination.read_bytes() == b"abcdef"
     assert not list(tmp_path.glob("*.part"))
+
+
+@pytest.mark.parametrize("damage", ["payload", "filename", "duplicate", "version", "count"])
+def test_indexed_directory_requires_matching_receipt(tmp_path, damage):
+    out = tmp_path / "pack"
+    item = packs.make_glyph(record(), png=image_bytes("PNG"), changes="Test")
+    index = packs.write_pack(out, [item], pack_id="test-pack", name="試", source="fixture", version="1")
+    if damage == "payload":
+        file = out / index["chunks"][0]["file"]
+        file.write_bytes(file.read_bytes().replace(b"Test", b"Tess"))
+    elif damage == "filename":
+        index["chunks"][0]["file"] = "../part-00001.json"
+    elif damage == "duplicate":
+        index["chunks"] *= 2
+        index["count"] *= 2
+    elif damage == "version":
+        index["version"] = "different"
+    elif damage == "count":
+        index["count"] += 1
+    (out / "index.json").write_text(json.dumps(index), encoding="utf-8")
+    with pytest.raises(ValueError):
+        list(LocalChunks([out]).chunks())
+
+
+def test_agent_read_requires_identifier():
+    from calligra_tools import invoke
+    for token in ("..", "path?x=1", "../test", "/test", "a#b", ""):
+        with pytest.raises(ValueError, match="glyph_id"):
+            invoke(0, {"tool": "read_glyph_v1", "arguments": {"glyph_id": token}})

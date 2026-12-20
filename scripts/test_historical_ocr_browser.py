@@ -40,6 +40,8 @@ def exercise(browser, url, code, scan, fixture, tradition, profile, indices):
     material.select_option("rubbing")
     expect(recognize).to_be_disabled()
     material.select_option("historical")
+    if profile in ("ppocr_ink_zh", "ppv5_srv_zh"):
+        page.get_by_label("识别模型").select_option(profile)
     expect(recognize).to_be_enabled()
     with page.expect_response("**/api/workbench/scan-recognition", timeout=60000) as response:
         recognize.click()
@@ -47,11 +49,22 @@ def exercise(browser, url, code, scan, fixture, tradition, profile, indices):
     assert receipt["language"] == profile and len(receipt["suggestions"]) == len(labels)
     expect(page.locator(".private-glyphs li")).to_have_count(0)
     text = page.get_by_label("确认文字")
+    advanced = False
     for index, label in enumerate(labels):
-        if index:
+        if index and not advanced:
             page.get_by_role("button", name="下一个待校对字").click()
+        advanced = False
         expect(text).to_have_value("")
         predicted = receipt["suggestions"][index]["suggestion"]
+        if profile in ("ppocr_ink_zh", "ppv5_srv_zh") and index + 1 < len(labels):
+            if label["text"] == predicted:
+                page.get_by_role("button", name="采用并继续").click()
+            else:
+                text.fill(label["text"])
+                text.press("Enter")
+            advanced = True
+            expect(page.locator(".private-glyphs li")).to_have_count(0)
+            continue
         if predicted is not None:
             page.get_by_role("button", name="采用建议").click()
             expect(text).to_have_value(predicted)
@@ -92,6 +105,7 @@ def main():
     parser.add_argument("--models", type=Path, required=True)
     parser.add_argument("--eonhae", type=Path, required=True)
     parser.add_argument("--snow", type=Path, required=True)
+    parser.add_argument("--brush", action="store_true", help="Also test both optional Chinese brush profiles")
     args = parser.parse_args()
     target = urlsplit(args.url)
     if target.scheme != "http" or target.hostname != "127.0.0.1":
@@ -110,6 +124,10 @@ def main():
                      "Korean", "hanmun_ko", (0, 12, 16))
             exercise(browser, args.url, code, args.snow, "snow-manifest.json",
                      "Chinese", "ppocr_zh", (5, 8, 13))
+            if args.brush:
+                for profile in ("ppocr_ink_zh", "ppv5_srv_zh"):
+                    exercise(browser, args.url, code, args.snow, "snow-manifest.json",
+                             "Chinese", profile, (5, 13, 8, 1))
             browser.close()
     finally:
         process.terminate()

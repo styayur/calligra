@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_channel:
-        description: Production publishes, acceptance signs without publishing, preview creates RC artifacts
+        description: Publish by tag (RC tags remain prereleases), acceptance signs only, preview creates test artifacts
         type: choice
         options: [production, acceptance, preview]
         default: production
@@ -26,7 +26,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
       signed: ${{ github.event_name == 'push' || inputs.release_channel != 'preview' }}
-      production: ${{ github.event_name == 'push' || inputs.release_channel == 'production' }}
+      publish: ${{ github.event_name == 'push' || inputs.release_channel == 'production' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +47,7 @@ jobs:
             TAG="v$VERSION"
           else
             [[ "$GITHUB_REF" == refs/tags/* ]] || { echo "Select an existing version tag as the workflow ref."; exit 1; }
-            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]
             test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "refs/tags/$TAG")"
             git merge-base --is-ancestor HEAD refs/remotes/origin/main
             VERSION="${TAG#v}"
@@ -292,6 +292,10 @@ jobs:
           (cd work/android-baseline && grep '  CalligraphyStudio-Android-0.10.0.apk$' SHA256SUMS.txt | sha256sum --strict --check -)
           cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs work/android-baseline/CalligraphyStudio-Android-0.10.0.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
           [[ "$cert" == "$(printf '%s' "$CALLIGRAPHY_ANDROID_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')" ]]
+          gh release download v0.11.0 --dir work/android-stable --pattern 'CalligraphyStudio-Android-0.11.0.apk' --pattern 'SHA256SUMS.txt'
+          (cd work/android-stable && grep '  CalligraphyStudio-Android-0.11.0.apk$' SHA256SUMS.txt | sha256sum --strict --check -)
+          stable_cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs work/android-stable/CalligraphyStudio-Android-0.11.0.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          test "$stable_cert" = "$cert"
       - name: Enable KVM on the hosted Android runner
         if: needs.prepare.outputs.signed == 'true'
         run: |
@@ -428,6 +432,10 @@ jobs:
           (cd work/web-baseline && grep '  CalligraphyStudio-Web-0.10.0.zip$' SHA256SUMS.txt | sha256sum --strict --check -)
           python -m zipfile -e work/web-baseline/CalligraphyStudio-Web-0.10.0.zip work/old-web
           python scripts/test_v010_browser_migration.py --baseline work/old-web --current work/offline-web --output work/v010-migration.json
+          gh release download v0.11.0 --dir work/web-stable --pattern 'CalligraphyStudio-Web-0.11.0.zip' --pattern 'SHA256SUMS.txt'
+          (cd work/web-stable && grep '  CalligraphyStudio-Web-0.11.0.zip$' SHA256SUMS.txt | sha256sum --strict --check -)
+          python -m zipfile -e work/web-stable/CalligraphyStudio-Web-0.11.0.zip work/stable-web
+          python scripts/test_v010_browser_migration.py --baseline work/stable-web --baseline-version 0.11.0 --current work/offline-web --output work/v011-migration.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-japanese-font-evidence
@@ -441,6 +449,7 @@ jobs:
             work/i18n-web.json
             work/restoration-web.json
             work/v010-migration.json
+            work/v011-migration.json
             work/hybrid-pdf-web/*
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -452,7 +461,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: always() && needs.prepare.outputs.production == 'true' && needs.prepare.result == 'success' && needs.api.result == 'success' && needs.windows.result == 'success' && needs.web.result == 'success' && needs.android.result == 'success'
+    if: always() && needs.prepare.outputs.publish == 'true' && needs.prepare.result == 'success' && needs.api.result == 'success' && needs.windows.result == 'success' && needs.web.result == 'success' && needs.android.result == 'success'
     needs: [prepare, api, windows, android, web]
     runs-on: ubuntu-latest
     permissions:
@@ -489,7 +498,12 @@ jobs:
             exit 1
           fi
           notes="release/RELEASE_NOTES_${VERSION}.md"
-          gh release create "$TAG" --verify-tag --draft --title "East Asian Calligraphy Workbench $TAG" --notes-file "$notes"
+          channel=()
+          if [[ "$VERSION" == *-rc.* ]]; then
+            channel=(--prerelease --latest=false)
+            gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name > previous-stable.txt
+          fi
+          gh release create "$TAG" --verify-tag --draft "${channel[@]}" --title "Calligra $TAG" --notes-file "$notes"
           gh release upload "$TAG" release-artifacts/*
           gh release download "$TAG" --dir draft-readback
           cmp release-artifacts/SHA256SUMS.txt draft-readback/SHA256SUMS.txt
@@ -500,7 +514,14 @@ jobs:
           ref_sha=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" |
             awk '$2 ~ /\^\{\}$/ { peeled=$1; next } { object=$1 } END { print peeled ? peeled : object }')
           test "$ref_sha" = "$RELEASE_COMMIT"
-          gh release edit "$TAG" --draft=false --latest --notes-file "$notes"
+          if [[ "$VERSION" == *-rc.* ]]; then
+            test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+            gh release edit "$TAG" --draft=false --prerelease --latest=false --notes-file "$notes"
+            test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+            test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$(cat previous-stable.txt)"
+          else
+            gh release edit "$TAG" --draft=false --latest --notes-file "$notes"
+          fi
 
       - name: Re-download published files and verify checksums
         env:
@@ -509,7 +530,10 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           gh release download "$TAG" --dir published-artifacts
+          cmp release-artifacts/SHA256SUMS.txt published-artifacts/SHA256SUMS.txt
+          cmp release-artifacts/release-manifest.json published-artifacts/release-manifest.json
           cd published-artifacts
           sha256sum --strict --check SHA256SUMS.txt
           cd ..
           python scripts/validate_package.py --web-zip "published-artifacts/CalligraphyStudio-Web-$VERSION.zip"
+          python scripts/validate_package.py --apk "published-artifacts/CalligraphyStudio-Android-$VERSION.apk"

@@ -119,6 +119,7 @@ class BatchComposeService:
                     script=request.script, variant_type=request.variant_type, mode=request.mode,
                     commercial_only=request.commercial_only,
                     provenance_type=provenance, work=work,
+                    exclude_provisional=not request.dataset,
                     limit=1,
                 )
                 glyph = exact.items[0] if exact.items else None
