@@ -262,7 +262,8 @@ def exercise_scroll(page):
         assert next(slot for slot in slots if slot["character"] == "12")["position"]["rotation"] == 0
         observed = Image.open(BytesIO(b64decode(preview.split(",", 1)[1]))).convert("RGB")
         exported = Image.open(BytesIO(output.read("pages/0001.png"))).convert("RGB")
-        assert ImageChops.difference(observed, exported).getbbox() is None
+        difference = ImageChops.difference(observed, exported)
+        assert difference.getbbox() is None, (difference.getbbox(), difference.getextrema())
         assert ImageChops.difference(exported, Image.new("RGB", (800, 1100), "white")).getbbox()
     return {"pages": len(manifest["pages"]), "source_ranges": len(slots), "preview_matches_png": True}
 

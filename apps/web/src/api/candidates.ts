@@ -26,20 +26,24 @@ export async function candidatePage(
     const items = await privateGlyphs(character, policy)
     return { items: items.slice(offset, offset + limit), hasMore: offset + limit < items.length, warning: '' }
   }
-  if (source === 'all' && policy.dataset) {
+  const packedPage = () => packedGlyphs(character, policy, {
+    offset, limit: limit + 1, matches: (g) => !style || g.source.style === style,
+  })
+  if ((source === 'all' || source === 'original') && policy.dataset) {
     const pack = (await installedPacks().catch(() => [])).find((pack) => pack.name === policy.dataset)
     if (pack) {
-      const items = await packedGlyphs(character, policy)
-      return { items: items.slice(offset, offset + limit), hasMore: offset + limit < items.length, warning: pack.enabled ? '' : uiText("可选字库已禁用") }
+      const items = await packedPage()
+      return { items: items.slice(0, limit), hasMore: items.length > limit, warning: pack.enabled ? '' : uiText("可选字库已禁用") }
     }
   }
   const page = await catalogPage(character, source, style, offset, limit, policy)
-  if (source !== 'all' || offset !== 0) return page
+  if (source !== 'all' && source !== 'original') return page
   const [privateItems, packedItems] = await Promise.all([
-    privateGlyphs(character, policy).catch(() => []), packedGlyphs(character, policy).catch(() => []),
+    source === 'all' ? privateGlyphs(character, policy).catch(() => []) : [], packedPage().catch(() => []),
   ])
-  const local = [...privateItems, ...packedItems].filter((glyph) => !style || glyph.source.style === style)
-  return { ...page, items: [...page.items, ...local.slice(0, limit)] }
+  const personal = privateItems.filter((glyph) => !style || glyph.source.style === style)
+  return { ...page, items: [...page.items, ...personal.slice(offset, offset + limit), ...packedItems.slice(0, limit)],
+    hasMore: page.hasMore || packedItems.length > limit || offset + limit < personal.length }
 }
 
 function catalogPage(

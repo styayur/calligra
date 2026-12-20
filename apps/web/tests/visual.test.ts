@@ -7,7 +7,9 @@ import {
 } from '../src/lib/visual'
 import { selectSequence } from '../src/lib/beam'
 import { layoutText } from '../src/lib/composition'
-import { paginateRoll, zipFiles } from '../src/lib/longRoll'
+import { balanceRollPage, paginateRoll, rollArtwork, rollGrid, zipFiles } from '../src/lib/longRoll'
+import { balanceTrack, transitionCost } from '../src/lib/opticalFlow'
+import type { Glyph } from '../src/types'
 const n = 64
 const field = (test: (x: number, y: number) => boolean) =>
   Float32Array.from({ length: n * n }, (_, i) => (test(i % n, Math.floor(i / n)) ? 1 : 0))
@@ -95,6 +97,53 @@ const chosen = await selectSequence([...('山'.repeat(1001) + '缺')], candidate
 assert.equal(chosen.length, 1002)
 assert.equal(chosen.at(-1), null)
 assert.ok(chosen.includes('a') && chosen.includes('b'))
+
+const regular = { dataset: 'test', work: 'A', style: '楷书' }
+const running = { dataset: 'test', work: 'B', style: '行书' }
+const flow = { vertical: true, intensity: 1 }
+const choicesAt = [
+  [{ character: '上', id: 'anchor', profile: square, source: regular }],
+  [{ character: '下', id: 'a', profile: square, source: running },
+    { character: '下', id: 'b', profile: square, source: regular }],
+]
+const pickPair = (lineStarts: Set<number>) => selectSequence(['上', '下'], new Map(), [square], {
+  choicesAt, lineStarts, flow, width: 4, variation: 0,
+})
+assert.deepEqual(await pickPair(new Set()), ['anchor', 'b'])
+assert.deepEqual(await pickPair(new Set([1])), ['anchor', 'a'], 'no transition cost across lines')
+assert.equal(transitionCost(square, square, true, regular, undefined), 0)
+const left = extractVisualProfile(field((x, y) => x >= 6 && x < 38 && y >= 16 && y < 48))
+const short = extractVisualProfile(field((x, y) => x >= 16 && x < 48 && y >= 26 && y < 38))
+const cells = [left, square, short, square].map((profile, i) => ({
+  width: .86, height: .86, cellWidth: 1, cellHeight: 1, x: .5, cellX: .5, y: i + .5, cellY: i + .5, profile,
+}))
+const moved = balanceTrack(cells, true, 1)
+assert.ok(moved[0].x > .5, 'bring left-heavy glyphs back towards the line axis')
+assert.ok(moved[1].y > cells[1].y, 'share the space before a short character')
+assert.ok(moved[2].scale > 1 && moved[2].scale <= 1.06)
+assert.deepEqual(balanceTrack(cells, true, 0), cells.map(({ x, y }) => ({ x, y, scale: 1 })))
+assert.deepEqual(balanceTrack(cells, true, 1), moved, 'deterministic and non-mutating')
+for (const [i, { x, y, scale }] of moved.entries()) {
+  assert.ok(Math.abs(x - .5) + .43 * scale <= .491 && Math.abs(y - i - .5) + .43 * scale <= .491)
+}
+
+const glyph: Glyph = { id: 'source', character: '山', source: regular, provenance: { type: 'original' },
+  transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, skewX: 0, skewY: 0 },
+  appearance: { opacity: 1, blendMode: 'multiply' },
+  asset: { type: 'raster', width: 32, height: 32, bbox: [0, 0, 32, 32], url: '/sample.png' } }
+for (const vertical of [false, true]) {
+  const options = { rows: 12, columns: 8, vertical, punctuation: false }
+  const [page] = paginateRoll('山缺山', options)
+  const grid = rollGrid(page, options, true)
+  assert.deepEqual(grid.center(page.slots[1]), { x: 400, y: 540 }, 'center a short work, including lacunae')
+  page.slots[0].glyph = page.slots[2].glyph = glyph
+  balanceRollPage(page, grid, new Map([[glyph.id, left]]), vertical)
+  const artwork = rollArtwork(page, options)
+  assert.deepEqual(artwork.glyphs.map((g) => g.transform), [page.slots[0].position, page.slots[2].position])
+  assert.equal(page.slots[1].position, undefined)
+  assert.equal(glyph.transform.x, 0)
+  assert.equal(artwork.glyphs[0].appearance.opacity, 1)
+}
 const cancel = new AbortController()
 cancel.abort()
 await assert.rejects(() =>

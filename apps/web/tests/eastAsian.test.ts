@@ -93,4 +93,13 @@ assert.equal(zipFiles([{name:'attribution.json',data:new TextEncoder().encode(JS
 const profile = extractVisualProfile(Float32Array.from({length:4096},(_,i) => i%64 > 20 && i%64 < 40 ? 1 : 0))
 const choices = new Map([['骨',[{id:zh.id,character:'骨',profile,glyph:zh},{id:ja.id,character:'骨',profile,glyph:ja}]]])
 assert.deepEqual(await selectSequence(['骨','骨'],choices,[],{width:4,variation:.2,policy}),[ja.id,ja.id])
+const explicitFallback = { ...selected, allow_font_fallback: true }
+const pickFont = (items: Glyph[], preference = explicitFallback) =>
+  selectSequence(['骨'], new Map([['骨', items.map((g) => ({
+    id: String(g.metadata?.font_id || g.id), character: '骨', profile, glyph: g,
+  }))]]), [], { width: 4, variation: .2, policy: preference })
+assert.deepEqual(await pickFont([zh, syuku]), ['yuji-syuku'])
+assert.deepEqual(await pickFont([zh]), [null])
+assert.deepEqual(await pickFont([syuku, boku]), ['yuji-boku'])
+assert.deepEqual(await pickFont([syuku], { ...explicitFallback, allow_font_fallback: false }), [null])
 console.log('PASS: CJK separation, cross-tradition opt-in, hentaigana, graphemes, migration, Japanese layout, rights, share-alike and policy beam')

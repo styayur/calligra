@@ -3,9 +3,10 @@ import { guideUrl } from '../../i18n'
 import { exportLibraryBackup, importLibraryBackup } from '../../lib/libraryBackup'
 import { useEffect, useState, type FormEvent } from 'react'
 import { cropGlyph, gridCrops, locateCrops, openScan, type Crop, type InkOptions } from '../../lib/extraction'
+import { locateHistorical } from '../../lib/historicalLocator'
 import { sha256 } from '../../lib/fontShaper'
 import { migrateGlyph, textCharacters, unicodeScript } from '../../lib/identity'
-import { parseGlyphPack, type GlyphPack } from '../../lib/glyphPacks'
+import { readGlyphChunks, type GlyphPack } from '../../lib/glyphPacks'
 import { deletePrivateGlyph, enableGlyphPack, installGlyphPack, installedPacks, originalScan, privateGlyphs, PRIVATE_DATASET, removeGlyphPack, savePrivateGlyphs } from '../../lib/privateLibrary'
 import { saveFile } from '../../lib/download'
 import { CompanionControls } from '../editor/CompanionControls'
@@ -18,13 +19,14 @@ interface Recognition {
   engine: string
   language: string
   model_sha256: string
+  alphabet_sha256?: string
 }
 
 interface Candidate extends Crop {
   id: number
   character: string
   recognition?: Recognition
-  location?: 'projection' | 'guided-grid'
+  location?: 'projection' | 'guided-grid' | 'local-contrast'
   connectedKana?: boolean
 }
 
@@ -96,10 +98,17 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
     void refresh().catch(() => setStatus(uiText("无法读取个人字库")))
   }, [])
   const current = crops.find((crop) => crop.id === active)
-  const ocrLanguage = tradition === 'Japanese' ? 'jpn' : tradition === 'Korean' ? 'kor'
-    : traditionalChinese ? 'chi_tra' : 'chi_sim'
-  const canRecognize = material === 'print' && companion.ocr &&
-    (companion.ocr_models?.includes(ocrLanguage) ?? ocrLanguage !== 'kor')
+  const ocrLanguage = material === 'historical'
+    ? tradition === 'Japanese' ? 'koten_ja' : tradition === 'Korean' ? 'hanmun_ko' : 'ppocr_zh'
+    : tradition === 'Japanese' ? 'jpn' : tradition === 'Korean' ? 'kor' : traditionalChinese ? 'chi_tra' : 'chi_sim'
+  const supportedMaterial = material === 'print' || material === 'historical'
+  const canRecognize = supportedMaterial && companion.ocr &&
+    (companion.ocr_models?.includes(ocrLanguage) ?? (material === 'print' && ocrLanguage !== 'kor'))
+  const clearPredictions = () => setCrops((rows) => rows.map((crop) =>
+    crop.character.trim() || !crop.recognition ? crop : { ...crop, recognition: undefined }))
+  const activeIndex = crops.findIndex((crop) => crop.id === active)
+  const nextPending = [...crops.slice(activeIndex + 1), ...crops.slice(0, activeIndex)]
+    .find((crop) => !crop.character.trim())
   const matches = (glyph: Glyph) => [glyph.character, glyph.source.work, glyph.source.calligrapher,
     glyph.source.style, glyph.source.period, glyph.source.dataset].some((value) => value?.includes(query.trim()))
   const available = glyphs.filter(matches)
@@ -135,12 +144,16 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
     setMaterial('historical')
   })
 
-  const locate = () => {
+  const locate = (method: 'projection' | 'local-contrast') => {
     if (!scan) return
     void run(async () => {
-      const found = locateCrops(scan.context.getImageData(0, 0, scan.canvas.width, scan.canvas.height), options, vertical)
+      const image = scan.context.getImageData(0, 0, scan.canvas.width, scan.canvas.height)
+      const found = method === 'projection' ? locateCrops(image, options, vertical) : locateHistorical(image, options, vertical)
       if (!found.length) throw new Error(uiText("未找到候选切框，请调整阈值或手动切框"))
-      setCrops(found.map((box, id) => ({ ...newCandidate(box, id), location: 'projection' })))
+      if (crops.some((crop) => crop.character.trim() || crop.recognition) &&
+          !window.confirm(uiText("重新定位会移除当前切框和未保存的文字。继续吗？"))) return
+      setCrops(found.map((box, id) => ({ ...newCandidate(box, id), location: method })))
+      if (method === 'local-contrast') setStatus(uiText("最多显示 50 个局部对比候选，可能包含插图和边框。只保存已确认文字的切框。"))
       setActive(0)
       setNextId(found.length)
     })
@@ -169,15 +182,20 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
     if (!unreviewed.length) return
     void run(async () => {
       const images = unreviewed.map(({ x, y, width, height }) => {
-        const glyph = cropGlyph(scan.context, { x, y, width, height }, { ...options, mode: 'clean', padding: 0 })
+        const historical = material === 'historical'
+        const glyph = cropGlyph(scan.context, { x, y, width, height },
+          { ...options, mode: historical ? 'original' : 'clean', padding: 0 })
         const canvas = document.createElement('canvas')
-        const scale = Math.min(4, 340 / Math.max(glyph.width, glyph.height))
-        canvas.width = Math.round(glyph.width * scale) + 40
-        canvas.height = Math.round(glyph.height * scale) + 40
+        const padding = historical ? 0 : 20
+        const scale = Math.min(historical ? 1 : 4, (historical ? 384 : 340) / Math.max(glyph.width, glyph.height))
+        const w = Math.max(1, Math.round(glyph.width * scale))
+        const h = Math.max(1, Math.round(glyph.height * scale))
+        canvas.width = w + padding * 2
+        canvas.height = h + padding * 2
         const context = canvas.getContext('2d')!
         context.fillStyle = '#fff'
         context.fillRect(0, 0, canvas.width, canvas.height)
-        context.drawImage(glyph, 20, 20, canvas.width - 40, canvas.height - 40)
+        context.drawImage(glyph, padding, padding, w, h)
         return canvas.toDataURL().split(',')[1]
       })
       const body = new Blob([JSON.stringify({ language: ocrLanguage, crops: images })], { type: 'application/json' })
@@ -186,11 +204,14 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
       const data = await response.json() as Omit<Recognition, 'suggestion' | 'confidence'> & {
         suggestions: Pick<Recognition, 'suggestion' | 'confidence'>[]
       }
-      if (data.suggestions.length !== unreviewed.length) throw new Error(uiText("识别结果与切框数量不一致"))
+      if (data.language !== ocrLanguage || data.suggestions.length !== unreviewed.length)
+        throw new Error(uiText("识别结果与切框数量不一致"))
       const byId = new Map(unreviewed.map((crop, i) => [crop.id, {
         ...data.suggestions[i], engine: data.engine, language: data.language, model_sha256: data.model_sha256,
+        alphabet_sha256: data.alphabet_sha256,
       }]))
       setCrops(crops.map((crop) => byId.has(crop.id) ? { ...crop, recognition: byId.get(crop.id) } : crop))
+      setActive(unreviewed[0].id)
       const suggestions = data.suggestions.filter((result) => result.suggestion).length
       setStatus(suggestions + uiText(" 个识别建议，") + (unreviewed.length - suggestions) + uiText(" 个未识别。文字须逐字确认。"))
     })
@@ -304,14 +325,24 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
           </li>)}
         </ul>
         <label className="check-field"><input type="checkbox" checked={packApproved} onChange={(event) => setPackApproved(event.target.checked)} />{uiText("已核实分包来源与许可")}</label>
-        <label>{uiText("安装本机字库分包")}<input type="file" accept=".json" disabled={!packApproved || busy} onChange={(event) => {
-          const input = event.target.files?.[0]
+        <label>{uiText("安装本机字库分包")}<input type="file" multiple accept=".json" disabled={!packApproved || busy} onChange={(event) => {
+          const files = Array.from(event.target.files ?? [])
           event.target.value = ''
-          if (input) void run(async () => {
-            const { pack, glyphs } = await parseGlyphPack(input)
-            const count = await installGlyphPack(pack, glyphs)
-            await refresh()
-            setStatus(uiText("字库已安装，共 ") + count + uiText(" 个字形"))
+          if (files.length) void run(async () => {
+            let done = 0
+            const counts = new Map<string, number>()
+            try {
+              for await (const { pack, glyphs } of readGlyphChunks(files)) {
+                counts.set(pack.id, await installGlyphPack(pack, glyphs))
+                setStatus(uiText("已安装分包") + ' · ' + ++done)
+              }
+            } catch (error) {
+              throw new Error(uiText("已安装分包") + ' · ' + done + ' — ' + String(error))
+            } finally {
+              await refresh()
+            }
+            const total = [...counts.values()].reduce((a, b) => a + b, 0)
+            setStatus(uiText("字库已安装，共 ") + total + uiText(" 个字形"))
           })
         }} /></label>
         <a href={guideUrl('#library')}>{uiText("字库导入说明")}</a>
@@ -323,6 +354,10 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
           await saveFile('Calligra-private-library.json', await exportLibraryBackup())
           setStatus(uiText("已导出个人字库备份。"))
         })}>{uiText("导出个人字库备份")}</button>
+        {packs.length > 0 && <button disabled={busy} onClick={() => void run(async () => {
+          await saveFile('Calligra-personal-only.json', await exportLibraryBackup(false))
+          setStatus(uiText("仅备份个人字形和原图"))
+        })}>{uiText("仅备份个人字形和原图")}</button>}
         <label>{uiText("导入个人字库备份")}<input type="file" accept=".json" disabled={busy} onChange={(event) => {
           const input = event.target.files?.[0]
           event.target.value = ''
@@ -356,7 +391,10 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
         }} /></label>
         {scan && <>
           <div className="field-grid">
-            <label>{uiText("传统")}<select aria-label={uiText("传统")} value={tradition} onChange={(event) => setTradition(event.target.value)}>
+            <label>{uiText("传统")}<select aria-label={uiText("传统")} value={tradition} onChange={(event) => {
+              clearPredictions()
+              setTradition(event.target.value)
+            }}>
               <option value="Chinese">{uiText("中文")}</option><option value="Japanese">{uiText("日本語")}</option><option value="Korean">{uiText("한국어")}</option>
             </select></label>
             <label>{uiText("切字方向")}<select value={vertical ? 'vertical' : 'horizontal'} onChange={(event) => setVertical(event.target.value === 'vertical')}>
@@ -372,28 +410,37 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
             <label>{uiText("留白 (px)")}<input type="number" min="0" max="256" value={options.padding} onChange={(event) => setOptions({ ...options, padding: Number(event.target.value) })} /></label>
           </div>
           <div className="scan-actions">
-            <button type="button" onClick={locate}>{uiText("自动定位")}</button>
+            <button type="button" onClick={() => locate('projection')}>{uiText("自动定位")}</button>
+            <button type="button" onClick={() => locate('local-contrast')}>{uiText("古籍与拓片定位")}</button>
             <button type="button" onClick={addBox}>{uiText("新增切框")}</button>
           </div>
           <details className="advanced">
             <summary>{uiText("实验性识别建议（可选）")}</summary>
-            <p className="field-hint">{uiText("模型面向现代印刷字。历史碑帖请手工切框和校对。识别建议不会自动入库。")}</p>
+            <p className="field-hint">{uiText("古籍模型读取原图单字切框。请逐字核对，建议不会自动入库。")}</p>
             <CompanionControls onStatus={setCompanion} />
             {companion.ready && !companion.ocr && <p className="field-hint">{uiText("需要在独立 Companion 中配置本机 OCR 模型。请参阅教程。")}</p>}
             {companion.ocr && <>
               <label>{uiText('素材类型')}
-                <select aria-label={uiText('素材类型')} value={material} onChange={(event) => setMaterial(event.target.value)}>
+                <select aria-label={uiText('素材类型')} value={material} onChange={(event) => {
+                  clearPredictions()
+                  setMaterial(event.target.value)
+                }}>
                   <option value="print">{uiText('现代印刷')}</option>
                   <option value="historical">{uiText('古籍手稿')}</option>
                   <option value="rubbing">{uiText('碑刻拓片')}</option>
                   <option value="cursive">{uiText('行草手写')}</option>
                 </select>
               </label>
-              {tradition === 'Chinese' && <label className="check-field">
-                <input type="checkbox" checked={traditionalChinese} onChange={(event) => setTraditionalChinese(event.target.checked)} />{uiText("识别繁体")}
+              {tradition === 'Chinese' && material === 'print' && <label className="check-field">
+                <input type="checkbox" checked={traditionalChinese} onChange={(event) => {
+                  clearPredictions()
+                  setTraditionalChinese(event.target.checked)
+                }} />{uiText("识别繁体")}
               </label>}
-              {material !== 'print' && <p className="field-hint">{uiText('此素材类型请手工切框和校对。')}</p>}
-              {material === 'print' && !canRecognize && <p className="field-hint">{uiText('请为所选文字安装对应的本机 OCR 模型。')}</p>}
+              {!supportedMaterial && <p className="field-hint">{uiText('此素材类型请手工切框和校对。')}</p>}
+              {supportedMaterial && <p className="field-hint">
+                {!canRecognize && uiText('请为所选文字安装对应的本机 OCR 模型。')} {ocrLanguage}
+              </p>}
               <div className="scan-actions"><button type="button"
                 disabled={!canRecognize || crops.every((crop) => crop.character.trim() || crop.connectedKana)}
                 onClick={recognize}>{uiText("实验识别待校对字")}</button></div>
@@ -418,11 +465,12 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
               {([['x', uiText("左")], ['y', uiText("上")], ['width', uiText("宽")], ['height', uiText("高")]] as const).map(([key, label]) =>
                 <label key={key}>{label} (px)<input type="number" min={key === 'x' || key === 'y' ? 0 : 1} value={current[key]} onChange={(event) => edit({ [key]: Number(event.target.value) })} /></label>)}
             </div>
-            {current.recognition && <p className="field-hint">{current.recognition.suggestion
+            {current.recognition && <p className="field-hint">{current.recognition.engine} · {current.recognition.suggestion
               ? <>{uiText("识别建议")} {current.recognition.suggestion} {uiText("· 置信分")} {current.recognition.confidence}{' '}
                   <button type="button" onClick={() => edit({ character: current.recognition!.suggestion! })}>{uiText("采用建议")}</button></>
               : uiText("识别结果不确定，请人工录入")}</p>}
             <label>{uiText("确认文字")}<input value={current.character} maxLength={32} onChange={(event) => edit({ character: event.target.value })} /></label>
+            {nextPending && <button type="button" onClick={() => setActive(nextPending.id)}>{uiText("下一个待校对字")}</button>}
             {tradition === 'Japanese' && <label className="check-field">
               <input type="checkbox" checked={Boolean(current.connectedKana)}
                 onChange={(event) => edit({ connectedKana: event.target.checked })} />

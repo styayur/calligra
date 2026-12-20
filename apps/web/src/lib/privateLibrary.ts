@@ -117,15 +117,30 @@ async function packTransaction<T>(mode: IDBTransactionMode, run: (
   }
 }
 
-export function packedGlyphs(character?: string, policy: CandidatePolicy = {}) {
+// Cursor iteration bounds decoded image memory even when a corpus has 100k rows.
+export function packedGlyphs(character?: string, policy: CandidatePolicy = {},
+  options: { offset?: number; limit?: number; matches?: (glyph: Glyph) => boolean; signal?: AbortSignal } = {}) {
   return packTransaction<Glyph[]>('readonly', (packs, glyphs, finish) => {
     const request = packs.getAll()
     request.onsuccess = () => {
-      const enabled = new Set((request.result as GlyphPack[]).filter((pack) => pack.enabled).map((pack) => pack.id))
+      const enabled = new Set((request.result as GlyphPack[])
+        .filter((pack) => pack.enabled && (!policy.dataset || policy.dataset === pack.name)).map((pack) => pack.id))
       if (!enabled.size) { finish([]); return }
-      const items = character ? glyphs.index('character').getAll(character) : glyphs.getAll()
-      items.onsuccess = () => finish((items.result as PackedGlyph[]).filter((glyph) =>
-        enabled.has(glyph.packId) && candidateCompatible(glyph, policy)))
+      const items = character ? glyphs.index('character').openCursor(character)
+        : enabled.size === 1 ? glyphs.index('packId').openCursor([...enabled][0]) : glyphs.openCursor()
+      const result: Glyph[] = []
+      let skip = options.offset ?? 0
+      items.onsuccess = () => {
+        const cursor = items.result
+        if (!cursor || options.signal?.aborted) { finish(result); return }
+        const glyph = cursor.value as PackedGlyph
+        if (enabled.has(glyph.packId) && candidateCompatible(glyph, policy) && (!options.matches || options.matches(glyph))) {
+          if (skip) skip--
+          else result.push(glyph)
+        }
+        if (options.limit && result.length >= options.limit) finish(result)
+        else cursor.continue()
+      }
     }
   })
 }
@@ -189,7 +204,7 @@ export interface LibraryContents {
 }
 const backupStores = ['glyphs', 'scans', 'packs', 'packedGlyphs']
 
-export async function snapshotLibrary(): Promise<LibraryContents> {
+export async function snapshotLibrary(includePacks = true, maxRows = Infinity): Promise<LibraryContents> {
   const db = await openLibrary()
   try {
     return await new Promise((resolve, reject) => {
@@ -198,14 +213,22 @@ export async function snapshotLibrary(): Promise<LibraryContents> {
       const scans = tx.objectStore('scans')
       const files = scans.getAll()
       const keys = scans.getAllKeys()
-      const packs = tx.objectStore('packs').getAll()
-      const packed = tx.objectStore('packedGlyphs').getAll()
-      tx.onabort = () => reject(tx.error)
+      const packs = includePacks ? tx.objectStore('packs').getAll() : undefined
+      let packed: IDBRequest<PackedGlyph[]> | undefined
+      let oversized = false
+      for (const name of includePacks ? backupStores : ['glyphs', 'scans']) {
+        const count = tx.objectStore(name).count()
+        count.onsuccess = () => {
+          if (count.result > maxRows) { oversized = true; tx.abort() }
+          else if (name === 'packedGlyphs') packed = tx.objectStore(name).getAll()
+        }
+      }
+      tx.onabort = () => reject(oversized ? new Error(uiText("备份记录过多，请单独备份个人字形。")) : tx.error)
       tx.oncomplete = () => resolve({
         glyphs: glyphs.result,
         scans: files.result.map((file, index) => ({ checksum: String(keys.result[index]), file })),
-        packs: packs.result,
-        packedGlyphs: packed.result,
+        packs: packs?.result ?? [],
+        packedGlyphs: packed?.result ?? [],
       })
     })
   } finally {

@@ -25,6 +25,14 @@ Hybrid PDF uses the existing HarfBuzz outlines and browser compression, with the
 
 ## Tracked source assets
 
+The development [regional builders](DATA_SOURCES.md#regional-study-packs) retain page
+and mask hashes, precise coordinates, print or rubbing classification and attribution.
+The new regional manifests store annotations only. Keep optional source downloads,
+OCR weights, generated historical chunks and unredacted backups outside Git.
+The [Unihan lookup](DATA_SOURCES.md#variant-links) is generated under Unicode-3.0,
+with SHA-256 `29f6f596e2b66c90b6b6275320536b6a3ac36c1bcf3b1bcdced6d9e21e12f5e9`.
+The Unicode notice is included in the canonical browser licence list.
+
 | Area | Purpose | Rule |
 | --- | --- | --- |
 | `samples/fonts/ofl/` | Original OFL font files used to generate glyph assets | Keep license text, source URL, designer, and checksum |

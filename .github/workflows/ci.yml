@@ -86,13 +86,15 @@ jobs:
         run: |
           python scripts/audit_dependencies.py
           npm --prefix apps/web run build:offline
-          python -m pip install playwright pillow pypdf==6.14.0 pypdfium2==5.15.2
+          python -m pip install playwright -r apps/api/requirements.txt pypdf==6.14.0 pypdfium2==5.15.2
           python -m playwright install --with-deps chromium
           python -m http.server 5178 --directory apps/web/dist > /tmp/calligraphy-http.log 2>&1 &
           python scripts/test_studio_browser.py --url http://127.0.0.1:5178
           python scripts/test_visual_browser.py --url http://127.0.0.1:5178 --built
           python scripts/test_japanese_browser.py --url http://127.0.0.1:5178
           python scripts/test_extraction_browser.py --url http://127.0.0.1:5178
+          python scripts/build_regional_packs.py --page wang-epitaph
+          python scripts/test_source_study_browser.py --url http://127.0.0.1:5178 --screenshot work/source-study.png
           python scripts/test_historical_page_browser.py --url http://127.0.0.1:5178 --output work/historical-page.json
           python scripts/test_japanese_font_selection.py --url http://127.0.0.1:5178 --output work/japanese-fonts-web.json --screenshot work/japanese-font-selection.png
           python scripts/test_korean_browser.py --url http://127.0.0.1:5178 --output work/korean-fonts-web.json
@@ -110,6 +112,8 @@ jobs:
             work/typesetting-web.json
             work/typesetting-gallery/*.png
             work/historical-page.json
+            work/source-study.png
+            work/visual-test-report.json
             work/japanese-font-selection.png
             work/pwa-linux.json
             work/i18n-web.json

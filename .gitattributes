@@ -1,5 +1,6 @@
 # Preserve canonical receipt bytes across Linux and Windows checkouts.
 samples/asset-manifest.json text eol=lf
+samples/unihan.json text eol=lf
 apps/web/public/fonts/asset-manifest.json text eol=lf
 third_party/harfbuzz/*.txt text eol=lf
 apps/web/public/licenses/*.txt text eol=lf

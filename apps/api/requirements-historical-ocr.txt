@@ -1,0 +1,3 @@
+# Optional local CPU inference. No model files are installed with this runtime.
+numpy==2.4.6
+onnxruntime==1.32.0

@@ -4,6 +4,48 @@ This file records what was actually integrated and why other links were not trea
 
 ## Integrated
 
+### Regional study packs
+
+Development builds provide four optional historical studies for review. Run
+`python scripts/build_regional_packs.py --fetch` from the repository root with the API
+requirements installed. The command uses a fresh `work/regional` directory and verifies
+the three optional Commons downloads against the SHA-256 pins below. For an offline build,
+place the files in `work/snow.jpg`, `work/eonhae.jpg` and `work/korean-brush.jpg` and omit `--fetch`.
+Each subdirectory contains one chunk and its index. Select both under Materials after
+reviewing the rights. The built-in 20 Japanese samples stay separate.
+
+| Record | Material and limits | Rights and source page SHA-256 |
+| --- | --- | --- |
+| [北魏王君墓誌碑額墨拓本](https://digitalarchive.npm.gov.tw/Collection/Detail/33675?dep=P) | Three existing labels from the left column. Seal script rubbing. White strokes inverted to black ink. | 國立故宮博物院，台北，CC BY 4.0 @ www.npm.gov.tw · `1f612ca1fa0d096a01bdc8d2efb53d9c176052e7007b3d644fdf4cdf16c55fb2` |
+| [晉王羲之快雪時晴帖 冊](https://digitalarchive.npm.gov.tw/Collection/Detail/19?dep=P) · [file record](https://commons.wikimedia.org/wiki/File:晉王羲之快雪時晴帖_冊.jpg) | 21 selected provisional boxes from the right leaf. The [Palace Museum discusses its attribution and copying history](https://www.dpm.org.cn/lemmas/242518.html). The study uses a red-channel mask with partial median filtering. | 國立故宮博物院，臺北，CC BY 4.0 @ www.npm.gov.tw · retain museum credit even though the mirror identifies the scan as CC0 · `60797ad6c2f966efcf174fe7587be0404bf88f48fd3ca7d438e9378f7bee3be5` |
+| [훈민정음 언해본](https://commons.wikimedia.org/wiki/File:Hunminjeongeum_Eonhae_01.jpg) · [museum record](https://archives.hangeul.go.kr/ko/M000000600/archv/ar/item/view?rcrdId=19079) | 26 selected Hanja and Hangul occurrences, 22 labels. Government of Joseon, 1568 reprint, 월인석보 vol. 1. A historical printed page. The modern ruler and blank-page label are excluded. | National Hangeul Museum via Wikimedia Commons. Public domain in the Republic of Korea and US per the file record, PD-South Korea and PD-US-expired · `75856a05ab8bfefe712112d10eee3dd2eb95c2d1eb69c120551a996f38fcfaae` |
+| [金正喜 實事求是箴](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13361179&menuNo=200018) · [scan and transcription](https://commons.wikimedia.org/wiki/File:Chusa-Silsa_gusijang.jpg) | Kim Jeong-hui, Korean brush calligraphy in literary Chinese. 32 text and 5 title occurrences, 34 labels. The first character retains 攷. | Korea Data Agency via Korea Copyright Commission, GongU Madang 13361179, expired copyright, 자유이용 만료. Commons PD-Art and PD-old-100 · `392886f821a222bcd62744645e7ac0f2068260f10189d97544c63272d62c8f48` |
+
+For the 4604 × 3525 Kim scan, choose the generated `korean-brush-locator.png`
+in the page viewer. Its independently verified overview fits the browser's existing
+16-million-pixel limit. Crops and coordinates retain their full source resolution.
+The Korean records are separate from the Chinese studies irrespective of the script.
+
+The [National Palace Museum terms](https://digitalarchive.npm.gov.tw/collection) distinguish
+low-resolution CC0 images from higher-resolution and text materials. Both museum studies
+retain [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution and changes.
+These packs permit adaptation and redistribution with applicable obligations. Font export
+is disabled for these studies. No catalogue entry asserts an autograph or authenticates
+a private scan. See [source boxes](../tests/fixtures/historical-page/), [recognition
+results](HISTORICAL_OCR.md), and the [Japanese corpus](CORPUS.md).
+
+### Variant links
+
+The [Unicode 18.0 Unihan archive](https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip)
+has SHA-256 `4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e`.
+The discovery index preserves 19,118 directed, non-self property links on 16,422 keys.
+It includes traditional, simplified, Japanese old and new, semantic and Z variants.
+[UAX #38](https://www.unicode.org/reports/tr38/) explains their distinct meanings.
+The index drops reference tags. Semantic relationships can depend on context.
+No link authorizes automatic replacement. Check a local copy with
+`python scripts/build_unihan.py work/Unihan.zip --check`.
+Redistribution and modification follow the [Unicode licence](../third_party/unicode/18.0.0/LICENSE.txt).
+
 ### Yuji Japanese font pack
 
 Official source: [Kinutafontfactory/Yuji](https://github.com/Kinutafontfactory/Yuji), commit `efec977b14b57c19eb85d468edcfbbad13139e67`; all five files report **Version 3.002**. Yuji Syuku, Mai, Boku cover kanji/hiragana/katakana and punctuation; Akari/Akebono provide historical kana font alternates in modern hiragana slots. Designer: Yuji Kataoka / Kinuta Font Factory. License: OFL-1.1. Exact paths, authorship, checksums, copyright, original OFL text and source URLs are in `third_party/japanese/yuji/provenance.json` and `samples/fonts/japanese/manifest.json`. All glyphs have `font` provenance. These fonts are not historical originals.
@@ -20,7 +62,18 @@ Bundled subset: 20 upstream display crops from book `200006663` (ぢぐち), sel
 
 ### Japanese historical corpus installation
 
-Normal offline editing requires no corpus download. Optional corpus imports need the existing local Python API; standalone web/APK/desktop core packs include only fonts and the small sample.
+Normal offline editing requires no corpus download. The default distribution includes the small historical sample. There are two optional local installation paths.
+
+**Offline browser packs in development.** The [CODH pack builder](../scripts/build_codh_pack.py) converts three reviewed books to [schema-1 chunks](../apps/web/src/lib/glyphPacks.ts) for the workbench. After building, the editor reads those files without a running API. For a small trial, select two transcriptions from one book.
+
+```sh
+python -m pip install -r apps/api/requirements.txt
+python scripts/build_codh_pack.py --download --book 200003803 --characters 御時 --output work/codh-trial
+```
+
+Verify the source and licence. In the library's optional packs section, select `index.json` together with all `part-*.json` files in `work/codh-trial/pack/`. Keep `audit.json`, the licence and source archives alongside your backups. See the [corpus guide and measured coverage](CORPUS.md) for a full build, quality exclusions and page verification.
+
+**SQLite installation.** To retain the original upstream JPEGs in the local glyph service, import an official book directly.
 
 ```sh
 pip install -r apps/api/requirements.txt
@@ -33,7 +86,7 @@ For another official v2 book/archive, supply its independently reviewed SHA-256.
 {"schema_version":2,"dataset_version":"v2","archives":[{"file":"200006663.zip","sha256":"3e47c4f1f4b12dec83732dad8e398780851751bd225114395d420857d2bb3671","books":{"200006663":{"work":"ぢぐち"}}}]}
 ```
 
-Use `--characters あい国` / `--limit 100` for a small local corpus; `--db-url` / `--assets-dir` override destinations. Ctrl+C leaves committed checkpoints; repeating the same command skips existing identity/source/checksum records. Downloads restart after interruption; import is repeatable, not a byte-range resumable downloader. Archives are streamed in place and never extracted. No network is needed after assets are installed; API lists are indexed/paginated and images remain lazy.
+Use `--characters あい国` or `--limit 100` for a small local corpus. Override destinations with `--db-url` and `--assets-dir`. Ctrl+C leaves committed checkpoints. Repeating the same command skips existing identity/source/checksum records. The development downloader in both paths retains incomplete transfers in checksum-specific `.part` files. Run the same command again to resume. A server returning the full file restarts the transfer. The entire ZIP must match the pinned SHA-256 before use. The importer reads archives in place and paginates local API results. No network is needed after installation.
 
 Raw archives/receipts live under ignored `data/imports/`; runtime images under ignored `storage/assets/`. Historical original crops are `original` source records; any mask/composition records its changes. Never assign source period or calligrapher without evidence.
 
@@ -127,6 +180,8 @@ The public repository currently documents that the dataset will be released in t
 
 
 ## Optional OCR models
+
+The development Companion adds optional CPU profiles for Chinese, Japanese and Korean historical crops. See [historical OCR](HISTORICAL_OCR.md) for the pinned sources, model-specific licences, training-data caveats and observed transcription errors. The acquisition script installs upstream notices alongside the requested weights. No weights or user scans enter the public distribution.
 
 The local OCR companion uses tesserocr 2.13.0 (MIT) with the Tesseract engine (Apache-2.0). Language weights come from [Tesseract tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0), Apache-2.0. Install the binding separately via apps/api/requirements-ocr.txt and configure local language files. The standard Web, Windows and Android bundles omit the OCR runtime and model files.
 

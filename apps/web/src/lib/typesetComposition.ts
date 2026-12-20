@@ -9,6 +9,7 @@ import { analyzeText, runsForLine, segmentText } from './textLayout'
 import type { RollOptions, RollPage } from './longRoll'
 import { isLacuna, restorationCandidates, restorationDecision, type RestorationCandidate, type RestorationRecord, type RestorationSlot } from './glyphRestoration'
 import { selectSequence, type ProfileCandidate } from './beam'
+import { balanceTrack, type OpticalCell } from './opticalFlow'
 import { getVisualProfile } from './featureCache'
 import type { VisualProfile } from './visual'
 import { uiText } from '../i18n'
@@ -38,32 +39,37 @@ interface Placement {
   rotation: number
   start: number
   end: number
-  optical: boolean
+  cell?: { center: number; advance: number }
 }
 
-function adjustRhythm(records: Placement[], vertical: boolean, strength: number, gapEm: number) {
-  const axis = vertical ? 'y' : 'x'
-  const extent = (record: Placement) => {
-    const height = vertical !== Boolean(record.rotation)
-    return (height ? record.glyph.asset.height : record.glyph.asset.width) * record.scale / 2
+async function adjustRhythm(records: Placement[], vertical: boolean, strength: number, cross: number) {
+  // Analyze the final shaped clusters. Their raster crops and side bearings
+  // differ from the isolated glyphs used during candidate selection.
+  const profiles = await Promise.all(records.map(({ glyph, cell }) =>
+    cell ? getVisualProfile(glyph).catch(() => null) : null))
+  const track: { record: Placement; cell: OpticalCell }[] = []
+  const flush = () => {
+    const balanced = balanceTrack(track.map(({ cell }) => cell), vertical, strength)
+    balanced.forEach(({ x, y, scale }, i) => {
+      const { record } = track[i]
+      record.x = x
+      record.y = y
+      record.scale *= scale
+    })
+    track.length = 0
   }
-  let shift = 0
   for (const [index, record] of records.entries()) {
-    const previous = records[index - 1]
-    if (!record.optical) {
-      record[axis] += shift
-      continue
-    }
-    const longest = Math.max(record.glyph.asset.width, record.glyph.asset.height) * record.scale
-    record.scale *= 1 + Math.max(-.06, Math.min(.06, (.82 - longest) * .4)) * strength
-    if (previous?.optical && previous.end === record.start) {
-      const gap = record[axis] + shift - extent(record) - (previous[axis] + extent(previous))
-      const target = .12 + gapEm
-      shift += gap < .025 ? .025 - gap : Math.max(-.12, Math.min(.12, (target - gap) * strength))
-    }
-    record[axis] += shift
+    const profile = profiles[index]
+    if (!record.cell || !profile || profile.empty) { flush(); continue }
+    if (track.at(-1)?.record.end !== record.start) flush()
+    const { x, y, scale, glyph, cell: { center, advance } } = record
+    // Leave at least the requested inter-cell gap. An optical correction
+    // cannot accumulate into the next word, column, or restoration slot.
+    track.push({ record, cell: { profile, x, y, width: glyph.asset.width * scale, height: glyph.asset.height * scale,
+      cellX: vertical ? cross : center, cellY: vertical ? center : cross,
+      cellWidth: vertical ? 1 : advance, cellHeight: vertical ? advance : 1 } })
   }
-  return shift
+  flush()
 }
 
 function charsetPolicy(unit: LayoutUnit, options: SourceOptions): CandidatePolicy {
@@ -143,7 +149,9 @@ async function optimizeLine(line: TextLine, options: SourceOptions, cache: Sourc
       const visual = await profile.catch(() => null)
       if (!visual || visual.empty) continue
       lookup.set(id, choice)
-      profiled.push({ id, character: unit.text, profile: visual })
+      const source = choice.font ? { dataset: choice.font.dataset, work: choice.font.family, style: choice.font.style }
+        : choice.original?.source
+      profiled.push({ id, character: unit.text, profile: visual, source })
     }
     if (!profiled.length && matches[0]) result.choices.set(unit.start, matches[0])
     choicesAt.push(profiled)
@@ -152,15 +160,8 @@ async function optimizeLine(line: TextLine, options: SourceOptions, cache: Sourc
   if (!context.length) return result
   const selected = await selectSequence(line.units.map((unit) => unit.text), new Map(), context, {
     width: 8, variation: intensity * .15, choicesAt, signal: options.signal,
+    flow: { vertical, intensity },
     onCost: (cost) => { result.score = cost / choicesAt.filter((item) => item.length).length },
-    adjacentCost: (previous, next) => {
-      const exit = previous.flowEdges[vertical ? 3 : 1]
-      const entry = next.flowEdges[vertical ? 2 : 0]
-      if (!exit.length || !entry.length) return 0
-      return intensity * (.5 * Math.abs(exit[0] - entry[0]) +
-        .18 * Math.abs(exit[1] - entry[1]) + .18 * Math.abs(exit[2] + entry[2]) +
-        .14 * Math.abs(exit[3] + entry[3]))
-    },
   })
   for (const [index, id] of selected.entries()) if (id) result.choices.set(line.units[index].start, lookup.get(id)!)
   return result
@@ -235,7 +236,8 @@ async function placeLine(
           results.push({ glyph: original, x: vertical ? cross + .5 : cursor + approximate / 2,
             y: vertical ? cursor + approximate / 2 : cross + .5,
             scale: .86 * (grouped ? Math.min(1 / across, approximate / along) : 1 / Math.max(across, along)),
-            rotation: vertical && unit.orientation === 'R' ? 90 : 0, start: unit.start, end: unit.end, optical })
+            rotation: vertical && unit.orientation === 'R' ? 90 : 0, start: unit.start, end: unit.end,
+            cell: optical && unit.orientation !== 'R' ? { center: cursor + approximate / 2, advance: approximate } : undefined })
         } else if (unit.kind !== 'space') {
           let offset = cursor
           for (const lost of piece.units) {
@@ -251,6 +253,7 @@ async function placeLine(
       }
       const compressed = !run.tcy && piece.units.every((item) => item.advanceEm === .5)
       const factor = compressed && shaped.advance > approximate ? approximate / shaped.advance : 1
+      let pen = cursor
       for (const [index, group] of shaped.clusters.entries()) {
         const glyph = await fontGlyphForCluster(piece.font!, group)
         const width = group.width / group.pixelsPerEm
@@ -263,13 +266,17 @@ async function placeLine(
           : shaped.rotation ? cross + .5 - (centerY + .35) : cross + .5 + centerX * factor
         const y = run.tcy ? cursor + .5 : !vertical ? cross + .8 + centerY * factor
           : advance + (shaped.rotation ? centerX : centerY) * factor
+        const length = factor * group.sequence.positions.reduce((sum, p) =>
+          sum + (vertical && !shaped.rotation ? p.advanceY : p.advanceX), 0)
         results.push({ glyph, x, y, scale: (run.tcy ? tcyScale : factor) / group.pixelsPerEm,
-          rotation: shaped.rotation, start: group.sequence.start, end: group.sequence.end, optical })
+          rotation: shaped.rotation, start: group.sequence.start, end: group.sequence.end,
+          cell: optical && !shaped.rotation && length >= .5 ? { center: pen + length / 2, advance: length } : undefined })
+        pen += length + gapEm
       }
       cursor += (run.tcy ? 1 : compressed ? approximate : Math.max(.1, shaped.advance)) + gapEm * shaped.clusters.length
     }
   }
-  if (options.flow?.intensity) cursor += adjustRhythm(results, vertical, options.flow.intensity, gapEm)
+  if (options.flow?.intensity) await adjustRhythm(results, vertical, options.flow.intensity, cross + .5)
   return { results, missing, missingPositions, runs, advance: cursor, flowCost: optimized.score }
 }
 
