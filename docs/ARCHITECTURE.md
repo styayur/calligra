@@ -1,5 +1,7 @@
 # Architecture
 
+See the [historical workbench evaluation](WORKBENCH_EVALUATION.md) for comparative scope, deployment boundaries and measured limitations.
+
 ## Core invariant
 
 0.7.0 extends the existing layers with semantic identity, cultural policy and Japanese providers. It retains React/Konva, Zustand, offline packs, Visual Profile workers/cache, composition, beam search and existing Chinese providers.

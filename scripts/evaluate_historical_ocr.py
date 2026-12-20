@@ -91,6 +91,7 @@ def main():
     parser.add_argument("--models", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--eonhae", required=True, type=Path)
+    parser.add_argument("--korean-brush", type=Path, help="Pinned Kim Jeong-hui scan for a separate brush test")
     parser.add_argument("--codh", type=Path, help="Directory of the three pinned CODH ZIPs")
     parser.add_argument("--chinese", action="append", nargs=2, type=Path, metavar=("MANIFEST", "IMAGE"))
     args = parser.parse_args()
@@ -100,6 +101,8 @@ def main():
         "diguchi_masks": ("koten_ja", bundled_samples()),
         "diguchi_page7": ("koten_ja", page_samples(FIXTURES / "diguchi-holdout-manifest.json")),
     }
+    if args.korean_brush:
+        groups["korean_brush"] = ("hanmun_ko", page_samples(FIXTURES / "korean-brush-manifest.json", args.korean_brush))
     for index, (manifest, image) in enumerate(args.chinese or []):
         groups[f"chinese_{index}"] = ("ppocr_zh", page_samples(manifest, image))
     if args.codh:

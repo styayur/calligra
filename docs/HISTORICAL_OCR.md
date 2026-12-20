@@ -40,14 +40,15 @@ Windows CPU, Python 3.12.16, ONNX Runtime 1.32.0, NumPy 2.4.6 and Pillow 13.0.0.
 | [Wang epitaph heading](../tests/fixtures/historical-page/wang-epitaph-manifest.json) | 3 | 0 | 0 | 3 |
 | [快雪時晴帖](../tests/fixtures/historical-page/snow-manifest.json) | 21 | 9 | 2 | 10 |
 | [훈민정음 언해본](../tests/fixtures/historical-page/eonhae-manifest.json) | 26 | 23 | 0 | 3 |
+| [Kim Jeong-hui, 實事求是箴](../tests/fixtures/historical-page/korean-brush-manifest.json) | 37 | 27 | 0 | 10 |
 | [ぢぐち, bundled masks](../apps/web/public/japanese/glyphs.json) | 20 | 9 | 0 | 11 |
 | [ぢぐち, page 7](../tests/fixtures/historical-page/diguchi-holdout-manifest.json) | 2 | 2 | 0 | 0 |
 | CODH 200003803 源氏物語 | 200 | 92 | 9 | 99 |
 | CODH 200014740 雨月物語 | 200 | 96 | 15 | 89 |
 | CODH 200015779 浮世風呂 | 200 | 130 | 18 | 52 |
-| Total | 672 | 361 | 44 | 267 |
+| Total | 709 | 388 | 44 | 277 |
 
-Exact coverage was **53.7%** of the selected crops. Of 405 suggestions, 361 matched (89.1%). At least 311 crops required manual entry or correction. All 672 require human verification. The Wang rubbing was a negative control for the Chinese model. Rubbing and cursive material types remain manual in the editor. The same 20 ぢぐち sources yielded zero exact Tesseract matches with the earlier print preprocessing described below.
+Exact coverage was **54.7%** of the selected crops. Of 432 suggestions, 388 matched (89.8%). At least 321 crops required manual entry or correction. All 709 require human verification. The first 672 crops yielded 361 exact, 44 wrong and 267 abstentions. The additional Korean brush study used all 37 provisional labels with the same historical Korean model. The Wang rubbing was a negative control for the Chinese model. Rubbing and cursive material types remain manual in the editor. The same 20 ぢぐち sources yielded zero exact Tesseract matches with the earlier print preprocessing described below.
 
 These are development measurements on known boxes. They provide no estimate of automatic page localization or independently held-out accuracy. The Chinese and Korean labels are provisional visual readings from selected pages. The [NDL OCR research report](https://lab.ndl.go.jp/data_set/r4_koten/) describes using CODH crops to construct training data. Training overlap for the evaluated weights cannot be ruled out for any route. The three 200-crop samples were fixed by sorting the official coordinate rows by SHA-256 of UTF-8 `Image:X:Y:Char ID` and taking the first 200 per book, without quality filtering. The sample mix heavily favors Japanese material.
 
@@ -55,7 +56,7 @@ To reproduce, use the local source images prepared by `python scripts/build_regi
 
 ```sh
 python -m pip install -r apps/api/requirements.txt
-python scripts/evaluate_historical_ocr.py --models work/ocr-models --output work/ocr-eval.json --eonhae work/eonhae.jpg --chinese tests/fixtures/historical-page/snow-manifest.json work/snow.jpg --codh data/imports/codh
+python scripts/evaluate_historical_ocr.py --models work/ocr-models --output work/ocr-eval.json --eonhae work/eonhae.jpg --korean-brush work/korean-brush.jpg --chinese tests/fixtures/historical-page/snow-manifest.json work/snow.jpg --codh data/imports/codh
 ```
 
 For the browser check, serve the built app on loopback port 5178 with Playwright Chromium installed. The test starts a separate authenticated Companion and checks eight selected crops through confirmation, manual correction and library reload. It verifies model and alphabet hashes against the response. These eight are a subset of the table.

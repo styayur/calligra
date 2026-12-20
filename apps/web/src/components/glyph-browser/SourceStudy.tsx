@@ -58,9 +58,13 @@ export function SourceLocation({ glyph }: { glyph: Glyph }) {
       const input = local && digest ? await originalScan(digest) : selected
       if (!input) throw new Error(uiText("当前设备没有这份原图"))
       const scan = await openScan(input instanceof File ? input : new File([input], 'scan'))
-      const expected = local ? digest : glyph.metadata?.page_sha256
+      const locator = !local && glyph.metadata?.locator_sha256
+      const expected = local ? digest : locator || glyph.metadata?.page_sha256
       if (expected && await sha256(scan.bytes.buffer) !== expected) throw new Error(uiText("原图校验失败"))
-      if (x + width > scan.canvas.width || y + height > scan.canvas.height)
+      const size = locator && glyph.metadata?.page_size
+      const [pageWidth, pageHeight] = Array.isArray(size) && size.length === 2 &&
+        size.every((n) => Number.isSafeInteger(n) && n > 0) ? size : [scan.canvas.width, scan.canvas.height]
+      if (x + width > pageWidth || y + height > pageHeight)
         throw new Error(uiText("切框必须在原图范围内"))
       const out = canvas.current
       if (!out) return
@@ -70,13 +74,14 @@ export function SourceLocation({ glyph }: { glyph: Glyph }) {
       const ctx = out.getContext('2d')!
       ctx.scale(scale, scale)
       ctx.drawImage(scan.canvas, 0, 0)
+      ctx.scale(scan.canvas.width / pageWidth, scan.canvas.height / pageHeight)
       ctx.fillStyle = 'rgba(30,36,27,.36)'
       ctx.beginPath()
-      ctx.rect(0, 0, scan.canvas.width, scan.canvas.height)
+      ctx.rect(0, 0, pageWidth, pageHeight)
       ctx.rect(x, y, width, height)
       ctx.fill('evenodd')
       ctx.strokeStyle = '#d73c19'
-      ctx.lineWidth = 4 / scale
+      ctx.lineWidth = 4 * pageWidth / (scale * scan.canvas.width)
       ctx.strokeRect(x, y, width, height)
       setShown(true)
     } catch (e) {

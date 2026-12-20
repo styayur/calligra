@@ -6,11 +6,11 @@ This file records what was actually integrated and why other links were not trea
 
 ### Regional study packs
 
-Development builds provide three optional historical studies for review. Run
+Development builds provide four optional historical studies for review. Run
 `python scripts/build_regional_packs.py --fetch` from the repository root with the API
 requirements installed. The command uses a fresh `work/regional` directory and verifies
-the two optional Commons downloads against the SHA-256 pins below. For an offline build,
-place the exact files in `work/snow.jpg` and `work/eonhae.jpg` and omit `--fetch`.
+the three optional Commons downloads against the SHA-256 pins below. For an offline build,
+place the files in `work/snow.jpg`, `work/eonhae.jpg` and `work/korean-brush.jpg` and omit `--fetch`.
 Each subdirectory contains one chunk and its index. Select both under Materials after
 reviewing the rights. The built-in 20 Japanese samples stay separate.
 
@@ -19,6 +19,12 @@ reviewing the rights. The built-in 20 Japanese samples stay separate.
 | [北魏王君墓誌碑額墨拓本](https://digitalarchive.npm.gov.tw/Collection/Detail/33675?dep=P) | Three existing labels from the left column. Seal script rubbing. White strokes inverted to black ink. | 國立故宮博物院，台北，CC BY 4.0 @ www.npm.gov.tw · `1f612ca1fa0d096a01bdc8d2efb53d9c176052e7007b3d644fdf4cdf16c55fb2` |
 | [晉王羲之快雪時晴帖 冊](https://digitalarchive.npm.gov.tw/Collection/Detail/19?dep=P) · [file record](https://commons.wikimedia.org/wiki/File:晉王羲之快雪時晴帖_冊.jpg) | 21 selected provisional boxes from the right leaf. The [Palace Museum discusses its attribution and copying history](https://www.dpm.org.cn/lemmas/242518.html). The study uses a red-channel mask with partial median filtering. | 國立故宮博物院，臺北，CC BY 4.0 @ www.npm.gov.tw · retain museum credit even though the mirror identifies the scan as CC0 · `60797ad6c2f966efcf174fe7587be0404bf88f48fd3ca7d438e9378f7bee3be5` |
 | [훈민정음 언해본](https://commons.wikimedia.org/wiki/File:Hunminjeongeum_Eonhae_01.jpg) · [museum record](https://archives.hangeul.go.kr/ko/M000000600/archv/ar/item/view?rcrdId=19079) | 26 selected Hanja and Hangul occurrences, 22 labels. Government of Joseon, 1568 reprint, 월인석보 vol. 1. A historical printed page. The modern ruler and blank-page label are excluded. | National Hangeul Museum via Wikimedia Commons. Public domain in the Republic of Korea and US per the file record, PD-South Korea and PD-US-expired · `75856a05ab8bfefe712112d10eee3dd2eb95c2d1eb69c120551a996f38fcfaae` |
+| [金正喜 實事求是箴](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13361179&menuNo=200018) · [scan and transcription](https://commons.wikimedia.org/wiki/File:Chusa-Silsa_gusijang.jpg) | Kim Jeong-hui, Korean brush calligraphy in literary Chinese. 32 text and 5 title occurrences, 34 labels. The first character retains 攷. | Korea Data Agency via Korea Copyright Commission, GongU Madang 13361179, expired copyright, 자유이용 만료. Commons PD-Art and PD-old-100 · `392886f821a222bcd62744645e7ac0f2068260f10189d97544c63272d62c8f48` |
+
+For the 4604 × 3525 Kim scan, choose the generated `korean-brush-locator.png`
+in the page viewer. Its independently verified overview fits the browser's existing
+16-million-pixel limit. Crops and coordinates retain their full source resolution.
+The Korean records are separate from the Chinese studies irrespective of the script.
 
 The [National Palace Museum terms](https://digitalarchive.npm.gov.tw/collection) distinguish
 low-resolution CC0 images from higher-resolution and text materials. Both museum studies
