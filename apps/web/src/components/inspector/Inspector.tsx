@@ -1,3 +1,4 @@
+import { readingLabel } from '../../lib/glyphPacks'
 import { uiText } from "../../i18n"
 import { useState } from 'react'
 import { Copy, Trash2, X } from 'lucide-react'
@@ -206,7 +207,7 @@ export function Inspector() {
             {
               {
                 font: uiText("字体字形"),
-                original: glyph.metadata?.history_unverified ? uiText("用户导入") : uiText("原帖字形"),
+                original: readingLabel(glyph),
                 fallback: uiText("结构替补"),
                 generated: uiText("生成字形"),
               }[glyph.provenance.type]

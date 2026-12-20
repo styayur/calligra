@@ -29,6 +29,7 @@ export function OfflineControls() {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null)
   const [state, setState] = useState<'initial' | 'ready' | 'preparing' | 'failed'>('initial')
   const [updateWaiting, setUpdateWaiting] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!supported) return
     let mounted = true
@@ -52,8 +53,11 @@ export function OfflineControls() {
     void navigator.serviceWorker.register(new URL('service-worker.js', document.baseURI), { updateViaCache: 'none' })
       .then((registration) => {
         if (!mounted) return
-        const check = () => setUpdateWaiting(Boolean(registration.waiting && navigator.serviceWorker.controller))
         let incoming: ServiceWorker | null = null
+        const check = () => {
+          setUpdateWaiting(Boolean(registration.waiting && navigator.serviceWorker.controller))
+          if (incoming?.state === 'redundant' && !navigator.serviceWorker.controller) setState('failed')
+        }
         const onUpdate = () => {
           incoming?.removeEventListener('statechange', check)
           incoming = registration.installing
@@ -74,11 +78,15 @@ export function OfflineControls() {
       navigator.serviceWorker.removeEventListener('controllerchange', controllerChanged)
       releaseRegistration?.()
     }
-  }, [])
+  }, [attempt])
   if (!supported) return null
 
   async function prepare() {
-    if (!worker) return
+    if (!worker) {
+      setState('initial')
+      setAttempt(n => n + 1)
+      return
+    }
     setState('preparing')
     void navigator.storage?.persist?.().catch(() => false)
     setState(await askOffline(worker, 'offline-prepare') ? 'ready' : 'failed')
@@ -89,7 +97,7 @@ export function OfflineControls() {
       setPrompt(null)
       void prompt.prompt().catch(() => undefined)
     }}>{uiText("安装 Calligra")}</button>}
-    <button disabled={!worker || state === 'preparing' || state === 'ready'} onClick={() => void prepare()}>
+    <button disabled={(!worker && state !== 'failed') || state === 'preparing' || state === 'ready'} onClick={() => void prepare()}>
       {state === 'preparing' ? uiText("正在下载离线字体…") : state === 'ready' ? uiText("离线字体已就绪") : uiText("下载离线字体")}
     </button>
     {state === 'failed' && <span role="status">{uiText("离线准备失败，请检查网络或本机存储后重试。")}</span>}

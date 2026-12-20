@@ -1,3 +1,4 @@
+import { readingLabel } from '../../lib/glyphPacks'
 import { uiText } from "../../i18n"
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -241,7 +242,7 @@ export function GlyphBrowser({ active: visible }: { active: boolean }) {
                   {glyph.source.writing_tradition || 'Unknown tradition'} ·{' '}
                   {glyph.source.source_role === 'coverage-fallback' ? 'Coverage fallback' : glyph.source.source_role === 'handwriting' ? 'Handwriting' : glyph.source.source_role === 'calligraphy' ? 'Calligraphy' : glyph.source.dataset === 'Demo'
                     ? uiText("演示字形")
-                    : { font: uiText("字体"), original: glyph.metadata?.history_unverified ? uiText("本机导入") : uiText("原帖"), fallback: uiText("结构替补"), generated: uiText("生成") }[
+                    : { font: uiText("字体"), original: readingLabel(glyph), fallback: uiText("结构替补"), generated: uiText("生成") }[
                         glyph.provenance.type
                       ]}{' '}
                   · {glyph.source.license || uiText("授权未标注")}

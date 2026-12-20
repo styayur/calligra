@@ -1,4 +1,6 @@
-# Calligra 0.12.0-rc.1 · 语料与美学
+# Calligra 0.12.0 · 语料与美学
+
+## RC 基线
 
 本次以 [PR #106](https://github.com/styayur/calligra/pull/106) 合入后的 [2ad2bfd](https://github.com/styayur/calligra/commit/2ad2bfd24e4c8b69ee319fd29837c2a01d0f9c41) 为基线。[PR #107](https://github.com/styayur/calligra/pull/107) 记录代码和自动验收。[候选发行页](https://github.com/styayur/calligra/releases/tag/v0.12.0-rc.1) 提供可用资产和独立校验清单。[演示站构建记录](https://styayur.github.io/calligra/build-meta.json) 随主线更新。请用构建提交核对实际运行版本。
 
@@ -70,4 +72,19 @@ Windows 上的 Chromium 161.0.8219.4，独立浏览器配置，本地单轮观�
 | [한글꼴큰사전](https://hanfont.hangeul.go.kr/) 的旧韩文和文献检索 | 保留谚解及金正喜，加上韩藏木板印本。古韩文字种和独立验证材料仍不足 |
 | [Transkribus](https://help.transkribus.org/how-do-i-train-a-model) 的文档转录 | 本地逐框校订与原图复查。大幅行草整页识别、行级转录和训练反馈仍有差距 |
 
-本轮只申请 RC。跨平台自动化须以 [Verify](https://github.com/styayur/calligra/actions/workflows/ci.yml)、[签名与升级检查](https://github.com/styayur/calligra/actions/workflows/release-all.yml)及[部署记录](https://github.com/styayur/calligra/actions/workflows/pages.yml)为准。签名模拟器升级不能覆盖 Android 真机触控、存储和离线复开。未取得真人独立释读、书家盲评及真机验收，保留 [0.11.0 Stable](https://github.com/styayur/calligra/releases/tag/v0.11.0)。
+## Stable
+
+[发行说明](../release/RELEASE_NOTES_0.12.0.md)记录冻结后的修复。上文的计时、OCR 和作品对照来自 RC，保留原始失误与限制。[候选版验收报告](https://github.com/styayur/calligra/releases/download/v0.12.0-rc.1/Calligra-0.12.0-rc.1-report.md)记录了 Windows 启动超时和临时会话配额耗尽。
+
+| 必须通过的检查 | 可复核证据 |
+| --- | --- |
+| 同一提交、版本和授权 | [Verify](https://github.com/styayur/calligra/actions/workflows/ci.yml) 的 API、Web、Windows、Android 全部通过。核对依赖审计、CodeQL、来源、许可、校验值及兼容性。 |
+| 编辑与备份 | 中文、日文、韩文集字、竖排、缺字留位、手动校订、保存、重开和 PNG、PDF 导出。0.10、0.11 与 RC 工程和个人库往返一致。配额失败时不丢失已提交内容。 |
+| 安装和离线 | Windows 旧版迁移、独立 PWA 离线复开。Android 生产证书、应用 ID、升级、飞行模式复开、触控、后台恢复和文件保存。模拟器与真机记录分列。 |
+| 公开交付 | [签名与升级工作流](https://github.com/styayur/calligra/actions/workflows/release-all.yml)、[Pages](https://github.com/styayur/calligra/actions/workflows/pages.yml)、标签、Latest、所有公开资产回下载与两个包内的构建信息一致。 |
+
+**真机最短步骤**。在有备份的测试设备上用旧版或 RC 建立两字工程和一条个人校订记录。覆盖安装签名验收包，确认旧工程和个人记录仍可打开。开启飞行模式并强制停止，重新打开，触控移动字形，旋转屏幕、切到后台后返回，保存工程及 PNG 或 PDF 至本机并重开。记录型号、系统版本、起始版本、目标 APK 摘要与结果。无需提交原图或个人工程。
+
+**校订口径**。中韩三份机器包的 20,585 项与五组研究资料的 184 项均为待校。浏览器与本地 API 自动集字跳过待校记录，显式选库方可使用。日本 229,619 项沿用上游释文，自动处理不代表逐字独立校订。个人扫描上的用户确认只对应本次读字，不证明作者或年代。三类均不可相加为已认证字数。研究用 OCR、增加字种、专家审美判断另行报告，不以这些目标推迟可选功能之外的交付。未经复核的读字进入默认创作、未授权分发、数据丢失或签名不符仍阻止发行。
+
+**复测**。在同一站点先完成离线字体准备，再断网重开。空间有限时按卷安装。站点配额是浏览器估计值，无法保证整卷写入成功。写入失败时保留已提交分块，先备份个人资料，释放空间后重新选择同一份索引及分块。不要清空站点数据。完整复选仍会读取所有字节、比对摘要，只跳过已提交且匹配的解码工作。旧版项目与库的格式见[迁移说明](MIGRATIONS.md)。

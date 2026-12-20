@@ -134,7 +134,7 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
   }
 
   const read = (image: File) => run(async () => {
-    if (batches.length > 1 && hasReview() &&
+    if (hasReview() &&
         !window.confirm(uiText("重新定位会移除当前切框和未保存的文字。继续吗？"))) return
     const decoded = await openScan(image)
     const box = { x: 0, y: 0, width: decoded.canvas.width, height: decoded.canvas.height }
@@ -352,16 +352,28 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
             let done = 0, reused = 0
             setInstall({ controller, done, total: totalFiles })
             const counts = new Map<string, number>()
+            void navigator.storage?.persist?.().catch(() => false)
+            // Estimates are advisory. Never block a digest-only recheck or
+            // require the full unpacked collection to fit before resuming.
+            const storage = await navigator.storage?.estimate?.().catch(() => undefined)
+            let available = storage?.quota && storage.usage != null ? storage.quota - storage.usage : Infinity
             try {
               for await (const { pack, glyphs, digest, unchanged } of readGlyphChunks(files, {
                 installed: committedChunk, signal: controller.signal,
               })) {
                 if (unchanged) reused++
+                else if (!packs.some(item => item.id === pack.id)) {
+                  const size = glyphs.reduce((sum, g) => sum + g.asset.url.length, 0)
+                  if (available < size) throw new DOMException('', 'QuotaExceededError')
+                  available -= size
+                }
                 counts.set(pack.id, unchanged ? pack.count : await installGlyphPack(pack, glyphs, digest))
                 setInstall({ controller, done: ++done, total: totalFiles })
               }
             } catch (error) {
-              throw new Error(uiText("已安装分包") + ' · ' + done + ' — ' + String(error))
+              const reason = error instanceof Error && error.name === 'QuotaExceededError'
+                ? uiText("本机存储空间不足。请先备份工程和个人字库，腾出空间后重选相同文件继续。") : String(error)
+              throw new Error(uiText("已安装分包") + ' · ' + done + ' — ' + reason)
             } finally {
               setInstall(undefined)
               await refresh()

@@ -23,6 +23,16 @@ export function isReviewPack(id: unknown) {
   return id === 'review-cn-012' || id === 'review-kr-012' || id === 'review-jcg-012'
 }
 
+export function pendingReading(glyph: Glyph) {
+  return glyph.metadata?.glyph_review === 'pending' || isReviewPack(glyph.metadata?.pack_id)
+}
+
+export function readingLabel(glyph: Glyph) {
+  if (pendingReading(glyph)) return uiText("待校对")
+  if (glyph.metadata?.glyph_review === 'user-confirmed' && !glyph.metadata.pack_id) return uiText("已校对")
+  return glyph.metadata?.history_unverified ? uiText("本机导入") : uiText("原帖")
+}
+
 /** An index is an integrity receipt. The user still verifies the publisher and rights. */
 export async function* readGlyphChunks(files: File[], options: {
   installed?: (pack: GlyphPack, digest: string, count: number) => Promise<number | undefined>
@@ -58,7 +68,8 @@ export async function* readGlyphChunks(files: File[], options: {
   for (const [i, file] of ordered.entries()) {
     if (options.signal?.aborted) return
     const chunk = receipt.chunks[i]
-    if (await sha256(await file.arrayBuffer()) !== chunk.sha256) throw invalid()
+    const bytes = await file.arrayBuffer()
+    if (await sha256(bytes) !== chunk.sha256) throw invalid()
     // Never trust receipts supplied by the picker. Only skip decoding when the
     // verified bytes were already committed in this local database.
     const count = await options.installed?.(receipt, chunk.sha256, chunk.count)
@@ -66,7 +77,7 @@ export async function* readGlyphChunks(files: File[], options: {
       yield { pack: { ...receipt, count }, glyphs: [] as PackedGlyph[], unchanged: true, digest: chunk.sha256 as string }
       continue
     }
-    const parsed = await parseGlyphPack(file)
+    const parsed = await parseGlyphPackBytes(bytes)
     const { pack, glyphs } = parsed
     if (pack.id !== receipt.id || pack.version !== receipt.version || pack.name !== receipt.name ||
         pack.source !== receipt.source || glyphs.length !== chunk.count) throw invalid()
@@ -76,7 +87,11 @@ export async function* readGlyphChunks(files: File[], options: {
 
 export async function parseGlyphPack(file: File): Promise<{ pack: GlyphPack; glyphs: PackedGlyph[] }> {
   if (!file.size || file.size > 32 * 1024 * 1024) throw new Error(uiText("字库分包上限为 32 MiB"))
-  const value = JSON.parse(await file.text())
+  return parseGlyphPackBytes(await file.arrayBuffer())
+}
+
+async function parseGlyphPackBytes(bytes: ArrayBuffer) {
+  const value = JSON.parse(new TextDecoder().decode(bytes))
   if (!value || value.schema_version !== 1 || typeof value.id !== 'string' ||
       !/^[a-z][a-z0-9-]{1,47}$/.test(value.id) ||
       typeof value.version !== 'string' || !/^[a-zA-Z0-9._-]{1,32}$/.test(value.version) ||
@@ -105,7 +120,7 @@ export async function parseGlyphPack(file: File): Promise<{ pack: GlyphPack; gly
         (license.startsWith('CC-BY') && (glyph.source.rights?.attribution_required !== true ||
           (license.includes('-SA') && glyph.source.rights?.share_alike_required !== true) ||
           (license.includes('-NC') && glyph.source.rights?.commercial_use !== false) ||
-          (license.includes('-ND') && glyph.source.rights?.derivatives_allowed !== false))) ||
+          license.includes('-ND'))) ||
         textCharacters(glyph.character).length !== 1 ||
         !glyph.character.trim() || glyph.asset.type !== 'raster' ||
         !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(glyph.asset.url) ||

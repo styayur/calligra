@@ -26,17 +26,32 @@ function openLibrary(): Promise<IDBDatabase> {
   })
 }
 
-async function read<T>(store: string, operation: (store: IDBObjectStore) => IDBRequest<T>) {
-  const db = await openLibrary()
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const request = operation(db.transaction(store).objectStore(store))
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-  } finally {
+// Keep the connection warm during a series of lookups or chunk commits. Each
+// transaction still sees the latest receipts, including changes from other tabs.
+let connection: Promise<IDBDatabase> | undefined
+let idle: ReturnType<typeof setTimeout> | undefined
+async function libraryTransaction(stores: string | string[], mode: IDBTransactionMode) {
+  connection ??= openLibrary().catch(error => { connection = undefined; throw error })
+  const db = await connection
+  const close = () => {
+    clearTimeout(idle)
+    db.onclose = db.onversionchange = null
+    connection = undefined
     db.close()
   }
+  db.onclose = db.onversionchange = close
+  clearTimeout(idle)
+  idle = setTimeout(close, 1500)
+  return db.transaction(stores, mode)
+}
+
+async function read<T>(store: string, operation: (store: IDBObjectStore) => IDBRequest<T>) {
+  const tx = await libraryTransaction(store, 'readonly')
+  return new Promise<T>((resolve, reject) => {
+    const request = operation(tx.objectStore(store))
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
 }
 
 export function privateGlyphs(character?: string, policy: CandidatePolicy = {}) {
@@ -113,22 +128,17 @@ export async function committedChunk(pack: GlyphPack, digest: string, count: num
 async function packTransaction<T>(mode: IDBTransactionMode, run: (
   packs: IDBObjectStore, glyphs: IDBObjectStore, finish: (result: T) => void, fail: (error: Error) => void,
 ) => void): Promise<T> {
-  const db = await openLibrary()
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(['packs', 'packedGlyphs'], mode)
-      let result: T
-      let failure: Error | undefined
-      tx.oncomplete = () => resolve(result)
-      tx.onabort = () => reject(failure ?? tx.error ?? new Error(uiText("字库事务失败")))
-      run(tx.objectStore('packs'), tx.objectStore('packedGlyphs'), (value) => { result = value }, (error) => {
-        failure = error
-        tx.abort()
-      })
+  const tx = await libraryTransaction(['packs', 'packedGlyphs'], mode)
+  return new Promise<T>((resolve, reject) => {
+    let result: T
+    let failure: Error | undefined
+    tx.oncomplete = () => resolve(result)
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error(uiText("字库事务失败")))
+    run(tx.objectStore('packs'), tx.objectStore('packedGlyphs'), (value) => { result = value }, (error) => {
+      failure = error
+      tx.abort()
     })
-  } finally {
-    db.close()
-  }
+  })
 }
 
 // Cursor iteration bounds decoded image memory even when a corpus has 100k rows.

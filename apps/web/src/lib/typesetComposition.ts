@@ -193,8 +193,8 @@ async function shapePiece(run: TextRun, piece: FontPiece, options: SourceOptions
   if (direction === 'ttb' && run.orientation === 'Tr') {
     const upright = await shapeOpenTypeRun(source, text, { ...params, direction: 'ttb' })
     const horizontal = await shapeOpenTypeRun(source, text, { ...params, direction: 'ltr' })
-    const differs = upright && horizontal && upright.sequence.positions.some((item, index) =>
-      item.id !== horizontal.sequence.positions[index]?.id)
+    const differs = upright && horizontal && (upright.sequence.positions.length !== horizontal.sequence.positions.length ||
+      upright.sequence.positions.some((item, index) => item.id !== horizontal.sequence.positions[index].id))
     if (!differs) direction = 'ltr'
   }
   const raster = await rasterizeOpenTypeRun(source, text, { ...params, direction })
@@ -391,7 +391,8 @@ export async function typesetScroll(text: string, options: TypesettingOptions & 
       const glyph = placeGlyph(match.glyph, slot.x, slot.y, slot.size)
       glyph.textRange = { start: slot.start, end: slot.end }
       slots.push({ index: clusterIndices.get(slot.start)!, character: slot.text, glyph, cost: null,
-        row: Math.floor(lost.y), column: Math.floor(lost.x), start: slot.start, end: slot.end })
+        row: Math.floor(lost.y / (vertical ? 1 : 1 + gapEm)),
+        column: Math.floor(lost.x / (vertical ? 1 + gapEm : 1)), start: slot.start, end: slot.end })
     }
     slots.sort((a,b) => a.start - b.start)
     unresolved.push(...lines.flatMap((line) => line.missing).filter((item) => pending.has(item.start)))

@@ -189,7 +189,9 @@ class GlyphService:
         )
         if exclude_provisional:
             pack = func.coalesce(Glyph.metadata_json["pack_id"].as_string(), "")
-            statement = statement.where(pack.not_in(("review-cn-012", "review-kr-012", "review-jcg-012")))
+            review = func.coalesce(Glyph.metadata_json["glyph_review"].as_string(), "")
+            statement = statement.where(pack.not_in(("review-cn-012", "review-kr-012", "review-jcg-012")),
+                                        review != "pending")
         total = session.scalar(select(func.count()).select_from(statement.subquery())) or 0
         if writing_tradition == "Japanese":
             role_order = case(

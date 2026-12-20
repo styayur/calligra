@@ -248,6 +248,9 @@ jobs:
       (needs.prepare.outputs.signed != 'true' || needs.android-sign.result == 'success')
     needs: [prepare, android-build, android-sign]
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -265,6 +268,31 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.signed == 'true' && 'android-signing-package' || 'android-build-package' }}
           path: work/android-candidate
+      - name: Reuse the exact device-tested APK for Stable
+        if: needs.prepare.outputs.publish == 'true' && !contains(needs.prepare.outputs.version, '-rc.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          # Check the independent tag build too. A re-sign can change the APK hash.
+          (cd work/android-candidate && sha256sum --strict --check SHA256SUMS.txt)
+          python scripts/validate_android_release.py --apk work/android-candidate/candidate.apk
+          run=$(gh run list --workflow release-all.yml --branch main --commit "$GITHUB_SHA" \
+            --event workflow_dispatch --status success --json databaseId --jq '.[0].databaseId')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          gh run download "$run" --name android-signing-package --dir work/accepted
+          (cd work/accepted && sha256sum --strict --check SHA256SUMS.txt)
+          cmp work/accepted/source-commit.txt work/android-candidate/source-commit.txt
+          cmp work/accepted/android-build-provenance.json work/android-candidate/android-build-provenance.json
+          python - <<'PY'
+          import json, os, zipfile
+          with zipfile.ZipFile('work/accepted/candidate.apk') as apk:
+              metadata = json.loads(apk.read('assets/public/build-meta.json'))
+          assert metadata == json.load(open('work/accepted/android-build-provenance.json'))
+          assert metadata['commit'] == os.environ['GITHUB_SHA'] and not metadata['working_tree_dirty']
+          PY
+          cp work/accepted/{candidate.apk,SHA256SUMS.txt} work/android-candidate/
+          echo "Stable uses the signed APK from acceptance run $run" >> "$GITHUB_STEP_SUMMARY"
       - name: Validate APK and provenance before actual acceptance
         env:
           SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
@@ -296,6 +324,11 @@ jobs:
           (cd work/android-stable && grep '  CalligraphyStudio-Android-0.11.0.apk$' SHA256SUMS.txt | sha256sum --strict --check -)
           stable_cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs work/android-stable/CalligraphyStudio-Android-0.11.0.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
           test "$stable_cert" = "$cert"
+          gh release download v0.12.0-rc.1 --dir work/android-rc --pattern 'CalligraphyStudio-Android-0.12.0-rc.1.apk'
+          rc=work/android-rc/CalligraphyStudio-Android-0.12.0-rc.1.apk
+          echo "839f21396db83d7ba8b6e61adbcaf29145e5c5fc816cecab9723e4f8aca86d28  $rc" | sha256sum --strict --check -
+          rc_cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$rc" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          test "$rc_cert" = "$cert"
       - name: Enable KVM on the hosted Android runner
         if: needs.prepare.outputs.signed == 'true'
         run: |
@@ -436,6 +469,11 @@ jobs:
           (cd work/web-stable && grep '  CalligraphyStudio-Web-0.11.0.zip$' SHA256SUMS.txt | sha256sum --strict --check -)
           python -m zipfile -e work/web-stable/CalligraphyStudio-Web-0.11.0.zip work/stable-web
           python scripts/test_v010_browser_migration.py --baseline work/stable-web --baseline-version 0.11.0 --current work/offline-web --output work/v011-migration.json
+          gh release download v0.12.0-rc.1 --dir work/web-rc --pattern 'CalligraphyStudio-Web-0.12.0-rc.1.zip'
+          rc=work/web-rc/CalligraphyStudio-Web-0.12.0-rc.1.zip
+          echo "c579da6e1a73266b7ce602a8382c1786a801a6994254c44c0888a6354f69f107  $rc" | sha256sum --strict --check -
+          python -m zipfile -e "$rc" work/rc-web
+          python scripts/test_v010_browser_migration.py --baseline work/rc-web --baseline-version 0.12.0-rc.1 --current work/offline-web --output work/v012rc-migration.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-japanese-font-evidence
@@ -450,6 +488,7 @@ jobs:
             work/restoration-web.json
             work/v010-migration.json
             work/v011-migration.json
+            work/v012rc-migration.json
             work/hybrid-pdf-web/*
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

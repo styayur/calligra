@@ -132,7 +132,7 @@ Calligraphy Studio is a multi-surface product with one shared project model.
 | --- | --- |
 | Core domain | Glyph records, projects, visual profiles, long-roll composition, and deterministic exports |
 | UI | `apps/web/src` React + Konva coordinates projects; extraction, feature, schema, and export rules stay shared |
-| Platforms | Web/Pages, Electron Windows, Capacitor Android, and the optional local FastAPI service reuse the same domain model |
+| Platforms | Web/Pages, Windows PWA, Capacitor Android, and the optional local FastAPI service reuse the same domain model |
 | Persistence | Browser storage/IndexedDB and optional SQLite/API storage are compatibility surfaces requiring migration or versioning |
 | Assets | Source assets, generated derivatives, runtime stores, and caches remain separate; every bundled asset records source, license, rights, and checksum |
 | External services | Normal editor use is local; provider acquisition is build/import-time, not a runtime cloud dependency |

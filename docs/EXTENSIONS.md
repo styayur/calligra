@@ -1,6 +1,8 @@
 # Local extensions and API v1
 
-This is the development contract for the full local Python service. It adds routes under `/api/v1`. The published 0.11.0 binaries predate these routes. Project v2, the original unversioned routes, IndexedDB schema 2 and existing browser chunks remain supported. Within v1, clients should ignore new response fields. A breaking wire-format change requires a new prefix or schema number.
+This is the 0.12 contract for the full local Python service. It adds routes under `/api/v1`. The published 0.11.0 binaries predate these routes. Project v2, the original unversioned routes, IndexedDB schema 2 and existing browser chunks remain supported. Within v1, clients should ignore new response fields. A breaking wire-format change requires a new prefix or schema number.
+
+Search can return study records. A historical source identifies the image. It does not authenticate the transcription. Check `metadata.glyph_review` and `metadata.review_status` before using it. Both batch composition and v1 artwork creation skip pending readings unless the caller supplies the corresponding `dataset`. A work title alone does not opt in. CODH automated processing retains upstream labels. Locally confirmed crops retain their separate unverified history flag.
 
 ## A working example
 

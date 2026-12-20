@@ -36,7 +36,9 @@ export function attributionManifest(glyphs: Glyph[], policy: ExportPolicy = {}) 
     glyphs: Array.from(new Map(glyphs.map((g) => [g.id, g])).values()).map((g) => ({
       id:g.id, character:g.character, identity:semanticIdentity(g), variant:g.variant || {}, provenance:g.provenance,
       source:migrateGlyph(g).source, asset_checksum:g.asset.checksum || null, metadata:g.metadata || {},
-      changes:g.asset.processing || (g.provenance.type === 'font' ? 'Font outline rasterisation and composition' : 'Glyph composition'),
+      changes:[typeof g.metadata?.changes === 'string' ? g.metadata.changes : '',
+        g.asset.processing || (g.provenance.type === 'font' ? 'Font outline rasterisation and composition' : 'Glyph composition')]
+        .filter(Boolean).join(' / '),
     })) }
 }
 export async function attributionFiles(glyphs: Glyph[], policy: ExportPolicy = {}) {

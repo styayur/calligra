@@ -88,7 +88,7 @@ def upgrade(url, switch, baseline_version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--baseline-version", choices=["0.10.0", "0.11.0"], default="0.10.0")
+    parser.add_argument("--baseline-version", choices=["0.10.0", "0.11.0", "0.12.0-rc.1"], default="0.10.0")
     parser.add_argument("--current", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

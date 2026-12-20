@@ -1,17 +1,8 @@
-# Release 文件
+# Calligra 发行与验收
 
-[GitHub Release v0.7.1](https://github.com/styayur/calligraphy-studio/releases/tag/v0.7.1)
-已发布 Windows 安装版、便携版、Web 离线 ZIP 和生产签名 Android APK；二进制不提交到源码仓库。
+从 [Latest](https://github.com/styayur/calligra/releases/latest) 查看当前正式版。主线、预发行版和正式版可能不同。以发行页标签、包内构建信息和 `release-manifest.json` 的提交为准。
 
-- Windows：[下载与使用](windows/README.md)
-- Web：[离线运行说明](WEB_README.md)
-- Android：[下载与签名状态](android/README.md)
-- [更新说明](RELEASE_NOTES_0.7.1.md)
-- [SHA256SUMS.txt](https://github.com/styayur/calligraphy-studio/releases/download/v0.7.1/SHA256SUMS.txt)
-- [签名与恢复](../docs/RELEASE_SIGNING_0.7.1.md)
+- [0.12 更新说明](RELEASE_NOTES_0.12.0.md) · [验收口径](../docs/CORPUS_AESTHETICS_012.md#stable) · [历史字库](../docs/CORPUS.md)
+- [Web 离线包](WEB_README.md) · [Windows PWA](../docs/PWA_COMPANION.md) · [Android](android/README.md)
 
-Windows 包未签名；Android 使用持久生产密钥签名，但物理设备验收尚未完成。
-Release 附带构建来源、签名状态和文件清单，所有发布包来自同一干净标签提交。
-
-`windows/SHA256SUMS.txt` 与 `android/SHA256SUMS.txt` 保留为 v0.4.0 历史记录。
-当前版本以对应 GitHub Release 中的统一 `SHA256SUMS.txt` 为准。
+安装前核对同一发行页的 `SHA256SUMS.txt`。Android 还需核对生产证书。旧 Windows 安装包及子目录中的校验清单仅作历史记录。

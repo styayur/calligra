@@ -1,4 +1,5 @@
 {
+  "本机存储空间不足。请先备份工程和个人字库，腾出空间后重选相同文件继续。": "Storage is full. Back up your projects and personal library, free some space and select the same files to resume.",
   "关闭": "Close",
   "大字库按目标文字检索，最多 512 字，每字至多 8 个合规候选。": "For large packs, enter up to 512 target characters. Up to 8 eligible forms are shown per character.",
   "放大原图": "Enlarge page",

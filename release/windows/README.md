@@ -1,4 +1,8 @@
-# Windows v0.7.1
+# Windows
+
+当前版本使用 [PWA 或本地 Web 包](../../docs/PWA_COMPANION.md)，旧版迁移步骤见同一指南。
+
+## 历史版 v0.7.1
 
 - [安装版](https://github.com/styayur/calligraphy-studio/releases/download/v0.7.1/CalligraphyStudio-Setup-0.7.1-x64.exe)
 - [便携版](https://github.com/styayur/calligraphy-studio/releases/download/v0.7.1/CalligraphyStudio-Portable-0.7.1-x64.exe)
