@@ -179,6 +179,36 @@ with sync_playwright() as p:
     page.screenshot(path=str(output / 'studio-mobile-preview.png'))
     page.get_by_role('button', name='选择第1字明').click()
     expect(page.get_by_label('字形调整', exact=True)).to_be_visible()
+    # Rotate while the inspector is open. Keep the entire sheet visible even
+    # below the former desktop breakpoint, and scroll long menus independently.
+    for width, height in [(844, 390), (740, 320), (640, 280), (915, 348)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.wait_for_function("""() => {
+          const grid = document.querySelector('.paper-grid').getBoundingClientRect()
+          const paper = document.querySelector('.paper-frame').getBoundingClientRect()
+          const inspector = document.querySelector('.inspector').getBoundingClientRect()
+          return grid.height >= innerHeight / 2 && paper.height >= 100 && paper.width >= 50
+            && grid.top <= paper.top && paper.bottom <= grid.bottom && grid.bottom <= innerHeight
+            && grid.left <= paper.left && paper.right <= grid.right && grid.right <= inspector.left
+            && inspector.height >= innerHeight / 2 && inspector.right <= innerWidth
+        }""")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=str(output / 'studio-mobile-landscape.png'))
+    for trigger, menu in [('.project-menu summary', '.menu-popover'),
+                          ('.export-wrapper > button', '.export-popover')]:
+        page.locator(trigger).click()
+        if menu == '.export-popover':
+            page.locator(menu + ' summary').click()
+        last = page.locator(menu + ' button').last
+        last.scroll_into_view_if_needed()
+        expect(last).to_be_in_viewport(ratio=1)
+        last.click(trial=True)
+        assert page.locator(menu).evaluate("""el => el.getBoundingClientRect().bottom <= innerHeight
+          && el.scrollTop > 0 && document.documentElement.scrollHeight <= innerHeight""")
+        page.locator(trigger).click()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    expect(page.locator('.paper-frame')).to_be_visible()
+
     page.get_by_role('button', name='关闭字形调整').click()
     assert not errors, errors
     print('PASS: composition, actual canvas selection, replacement, history, duplicate/delete, keyboard, draft restore, PNG alpha/resolution, missing glyphs, validation, original sources, JSON import, live search and mobile layout')

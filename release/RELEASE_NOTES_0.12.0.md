@@ -3,6 +3,7 @@
 Use the Web ZIP on localhost or install the [Pages app](https://styayur.github.io/calligra/) in a desktop browser. Windows uses the PWA. The Android APK keeps the production certificate and application ID, with version code 15. Before upgrading, export projects and the personal library. Keep separate copies of optional packs. Downgrading Android can require uninstalling.
 
 - Install the offline shell with fewer network requests. Check downloaded resources, reuse unchanged verified fonts across updates and retry failed preparation. Wait for offline fonts to be ready before disconnecting.
+- On a phone in landscape, open the preview to see the entire sheet beside the controls. Scroll inside the project and export menus to reach the last action.
 - Reopen Project v2 and library schema 2. Import v1 chunks one at a time, with a single verified read per indexed file. If storage runs out, preserve existing data, free space and reselect the same files.
 - Inspect pending readings at selection time. Automatic composition and the local v1 API require explicit dataset selection for provisional material. Manually check OCR suggestions and source boxes. Attributed historical PNG exports travel with their credits in a ZIP.
 - Compare optical spacing and original crops in [seven paired studies](https://github.com/styayur/calligra/releases/download/v0.12.0-rc.1/calligra-original-layout-v12.zip). These RC reference works are new compositions. No professional blind review is claimed.
