@@ -82,11 +82,29 @@ The benchmark baseline is 0/20 on historical CODH crops and 0/6 automatic origin
 
 ### Original-page results
 
+In Materials, **Locate automatically** still uses projections. **Locate in old books and rubbings** uses local contrast. It samples the long side at up to 1,600 pixels, measures dark and light strokes against a sliding paper estimate, removes isolated noise and joins adjacent strokes. The default ink setting of 12 tests gray-level differences of 52 and 13. The faint pass carries a 25% score discount. Both passes share a budget of 50 regions after filtering size, shape, ink density and overlap. Boxes map back to the input scan. The method does not infer reading order or a transcription. Check for cropped strokes, pictures and borders. Only confirm the boxes you wish to keep.
+
+Run `python scripts/test_historical_page_browser.py --url http://127.0.0.1:5178 --output work/pages.json --regional` after preparing the optional scans. Omit `--regional` for the three checked-in fixtures. The browser evaluates the best overlap for each annotated box. The Korean brush page uses the 2302 × 1762 overview to stay within the scan limit.
+
+| Page | Labels | Projection hits | Local contrast hits | Local contrast proposals |
+| --- | ---: | ---: | ---: | ---: |
+| ぢぐち, p. 2 | 3 | 0 | 3 | 50 |
+| Wang rubbing | 3 | 0 | 2 | 50 |
+| ぢぐち, p. 7 | 2 | 0 | 2 | 47 |
+| 快雪時晴帖 | 21 | 0 | 11 | 50 |
+| 훈민정음 언해본 | 26 | 0 | 7 | 50 |
+| 金正喜, 實事求是箴 | 37 | 2 | 32 | 50 |
+| All six, IoU ≥ 0.5 | 92 | 2 | 57 | 297 |
+
+The first single-threshold trial found 47/92. Adding the faint pass raised coverage of 快雪時晴帖 from 0/21 to 11/21 while 훈민정음 fell from 8/26 to 7/26. We compared settings using these pages during development. None of the six is an independent test of the final algorithm. Partial annotation prevents estimating precision from the proposal counts.
+
+### Guided and manual checks on the original fixtures
+
 | Fixture | Whole-page projection at IoU ≥ 0.5 | Editor-guided grid | Manual crop reopened and pixels checked |
 | --- | ---: | ---: | ---: |
 | CODH ぢぐち page 2 | 0/3 | — | 3/3 |
 | National Palace Museum, Wang epitaph heading | 0/3 | 3/3 (IoU 0.7133–0.8202) | 3/3 |
-| CODH ぢぐち page 7, held out from positioning changes | 0/2 | — | 2/2 |
+| CODH ぢぐち page 7, originally held out for the projection baseline | 0/2 | — | 2/2 |
 
 On the same three images, the optional NDL 1.4.3 CPU command produced 10, 4 and 10 lines, respectively. It covered the labelled character centers in 3/3, 0/3 and 2/2 cases. Each classically printed label was present somewhere in its intersecting predicted line. These counts measure line coverage and character presence. They cannot be compared directly with exact character transcription or character IoU. The epitaph did not produce suitable text-line proposals.
 

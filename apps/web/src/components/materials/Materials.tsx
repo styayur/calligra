@@ -3,6 +3,7 @@ import { guideUrl } from '../../i18n'
 import { exportLibraryBackup, importLibraryBackup } from '../../lib/libraryBackup'
 import { useEffect, useState, type FormEvent } from 'react'
 import { cropGlyph, gridCrops, locateCrops, openScan, type Crop, type InkOptions } from '../../lib/extraction'
+import { locateHistorical } from '../../lib/historicalLocator'
 import { sha256 } from '../../lib/fontShaper'
 import { migrateGlyph, textCharacters, unicodeScript } from '../../lib/identity'
 import { readGlyphChunks, type GlyphPack } from '../../lib/glyphPacks'
@@ -25,7 +26,7 @@ interface Candidate extends Crop {
   id: number
   character: string
   recognition?: Recognition
-  location?: 'projection' | 'guided-grid'
+  location?: 'projection' | 'guided-grid' | 'local-contrast'
   connectedKana?: boolean
 }
 
@@ -143,12 +144,16 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
     setMaterial('historical')
   })
 
-  const locate = () => {
+  const locate = (method: 'projection' | 'local-contrast') => {
     if (!scan) return
     void run(async () => {
-      const found = locateCrops(scan.context.getImageData(0, 0, scan.canvas.width, scan.canvas.height), options, vertical)
+      const image = scan.context.getImageData(0, 0, scan.canvas.width, scan.canvas.height)
+      const found = method === 'projection' ? locateCrops(image, options, vertical) : locateHistorical(image, options, vertical)
       if (!found.length) throw new Error(uiText("未找到候选切框，请调整阈值或手动切框"))
-      setCrops(found.map((box, id) => ({ ...newCandidate(box, id), location: 'projection' })))
+      if (crops.some((crop) => crop.character.trim() || crop.recognition) &&
+          !window.confirm(uiText("重新定位会移除当前切框和未保存的文字。继续吗？"))) return
+      setCrops(found.map((box, id) => ({ ...newCandidate(box, id), location: method })))
+      if (method === 'local-contrast') setStatus(uiText("最多显示 50 个局部对比候选，可能包含插图和边框。只保存已确认文字的切框。"))
       setActive(0)
       setNextId(found.length)
     })
@@ -405,7 +410,8 @@ export function Materials({ addGlyph }: { addGlyph: (glyph: Glyph) => void }) {
             <label>{uiText("留白 (px)")}<input type="number" min="0" max="256" value={options.padding} onChange={(event) => setOptions({ ...options, padding: Number(event.target.value) })} /></label>
           </div>
           <div className="scan-actions">
-            <button type="button" onClick={locate}>{uiText("自动定位")}</button>
+            <button type="button" onClick={() => locate('projection')}>{uiText("自动定位")}</button>
+            <button type="button" onClick={() => locate('local-contrast')}>{uiText("古籍与拓片定位")}</button>
             <button type="button" onClick={addBox}>{uiText("新增切框")}</button>
           </div>
           <details className="advanced">
