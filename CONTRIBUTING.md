@@ -14,6 +14,16 @@ npm run test:visual
 npm run build:offline
 ```
 
+After changing the Web lockfile, run `npm ci --prefix apps/web` from the repository root. Regenerate and check the notices before building any target.
+
+```shell
+node scripts/build_third_party_notices.cjs
+node scripts/build_third_party_notices.cjs --check
+python scripts/validate_third_party.py
+```
+
+Commit the generated manifests, notices and versioned licence files with the lockfile, even when the licence text is unchanged.
+
 API:
 
 ```shell

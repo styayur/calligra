@@ -480,14 +480,14 @@
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:@types/react@19.3.3",
+      "id": "npm:@types/react@19.3.4",
       "name": "@types/react",
       "category": "locked-production-dependency",
-      "version": "19.3.3",
+      "version": "19.3.4",
       "source_uri": "https://www.npmjs.com/package/@types/react",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/_types_react/19.3.3/LICENSE",
+        "path": "licenses/npm/_types_react/19.3.4/LICENSE",
         "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
       },
       "additional_notices": [],
@@ -606,14 +606,14 @@
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:i18next@27.2.12",
+      "id": "npm:i18next@27.2.13",
       "name": "i18next",
       "category": "locked-production-dependency",
-      "version": "27.2.12",
+      "version": "27.2.13",
       "source_uri": "https://www.npmjs.com/package/i18next",
       "license": "MIT",
       "license_text": {
-        "path": "licenses/npm/i18next/27.2.12/LICENSE",
+        "path": "licenses/npm/i18next/27.2.13/LICENSE",
         "sha256": "1cd0a2b02a6cc40ef8ee16310d13eeffdd7b5de4a562fd3ee7c921d8eb54f60a"
       },
       "additional_notices": [],
@@ -662,14 +662,14 @@
       "notes": "Includes installed production dependency notices; some type-only entries are not emitted in renderer code."
     },
     {
-      "id": "npm:lucide-react@1.91.0",
+      "id": "npm:lucide-react@1.92.0",
       "name": "lucide-react",
       "category": "locked-production-dependency",
-      "version": "1.91.0",
+      "version": "1.92.0",
       "source_uri": "https://www.npmjs.com/package/lucide-react",
       "license": "ISC",
       "license_text": {
-        "path": "licenses/npm/lucide-react/1.91.0/LICENSE",
+        "path": "licenses/npm/lucide-react/1.92.0/LICENSE",
         "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
       },
       "additional_notices": [],
