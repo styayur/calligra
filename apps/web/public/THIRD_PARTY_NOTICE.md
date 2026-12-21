@@ -221,11 +221,11 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/@radix-ui/utils.
 Bundled text: `licenses/npm/_radix-ui_utils/0.0.5/LICENSE` (SHA-256 `0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## @types/react · 19.3.3
+## @types/react · 19.3.4
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/@types/react.
 
-Bundled text: `licenses/npm/_types_react/19.3.3/LICENSE` (SHA-256 `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383`).
+Bundled text: `licenses/npm/_types_react/19.3.4/LICENSE` (SHA-256 `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## @types/react-dom · 19.3.0
@@ -284,11 +284,11 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/html-parse-stringify.
 Bundled text: `licenses/npm/html-parse-stringify/4.0.1/LICENSE` (SHA-256 `3eb2802a4d0ea79f80977817451b056571dccd8373c9bf4e9be4b05f86afbf90`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## i18next · 27.2.12
+## i18next · 27.2.13
 
 Licence: **MIT**. Source: https://www.npmjs.com/package/i18next.
 
-Bundled text: `licenses/npm/i18next/27.2.12/LICENSE` (SHA-256 `1cd0a2b02a6cc40ef8ee16310d13eeffdd7b5de4a562fd3ee7c921d8eb54f60a`).
+Bundled text: `licenses/npm/i18next/27.2.13/LICENSE` (SHA-256 `1cd0a2b02a6cc40ef8ee16310d13eeffdd7b5de4a562fd3ee7c921d8eb54f60a`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## its-fine · 2.1.1
@@ -312,11 +312,11 @@ Licence: **MIT**. Source: https://www.npmjs.com/package/konva.
 Bundled text: `licenses/npm/konva/10.14.0/LICENSE` (SHA-256 `7190132c82df30243dc2ba512c9509ea3b629329b4266e9f2c3b5dbd04029613`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
-## lucide-react · 1.91.0
+## lucide-react · 1.92.0
 
 Licence: **ISC**. Source: https://www.npmjs.com/package/lucide-react.
 
-Bundled text: `licenses/npm/lucide-react/1.91.0/LICENSE` (SHA-256 `b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57`).
+Bundled text: `licenses/npm/lucide-react/1.92.0/LICENSE` (SHA-256 `b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57`).
 Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
 
 ## react · 19.3.1

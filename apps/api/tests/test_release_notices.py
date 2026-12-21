@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import pytest
 
@@ -10,6 +11,25 @@ PUBLIC=ROOT/'apps/web/public'
 def test_canonical_notices_and_all_codh_derivative_receipts():
     gate.validate_reader(lambda path:(PUBLIC/path).read_bytes())
     assert gate.validate_codh()==20
+
+
+def test_patch_update_requires_a_new_notice_even_if_the_licence_is_unchanged():
+    package = {'version': '1.0.0', 'license': 'MIT'}
+    lock = {'packages': {'node_modules/demo': package}}
+    manifest = {'components': [{'id': 'npm:demo@1.0.0', 'name': 'demo', **package}]}
+    gate.validate_npm_coverage(manifest, lock)
+    package['version'] = '1.0.1'
+    with pytest.raises(AssertionError, match='Npm notice coverage'):
+        gate.validate_npm_coverage(manifest, lock)
+
+
+def test_packaged_npm_licence_must_match_its_receipt():
+    manifest = json.loads((PUBLIC / 'third-party-manifest.json').read_bytes())
+    package = next(c for c in manifest['components'] if c['name'] == 'i18next')
+    target = package['license_text']['path']
+    with pytest.raises(AssertionError, match='Licence checksum mismatch'):
+        gate.validate_reader(lambda path: b'' if path == target else (PUBLIC / path).read_bytes())
+
 
 def test_multiple_locked_package_versions_require_distinct_notices():
     lock={'packages':{'node_modules/demo':{'version':'1.0.0','license':'MIT'},'node_modules/other/node_modules/demo':{'version':'2.0.0','license':'MIT'}}}
