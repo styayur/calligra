@@ -26,17 +26,32 @@ function openLibrary(): Promise<IDBDatabase> {
   })
 }
 
-async function read<T>(store: string, operation: (store: IDBObjectStore) => IDBRequest<T>) {
-  const db = await openLibrary()
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const request = operation(db.transaction(store).objectStore(store))
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-  } finally {
+// Keep the connection warm during a series of lookups or chunk commits. Each
+// transaction still sees the latest receipts, including changes from other tabs.
+let connection: Promise<IDBDatabase> | undefined
+let idle: ReturnType<typeof setTimeout> | undefined
+async function libraryTransaction(stores: string | string[], mode: IDBTransactionMode) {
+  connection ??= openLibrary().catch(error => { connection = undefined; throw error })
+  const db = await connection
+  const close = () => {
+    clearTimeout(idle)
+    db.onclose = db.onversionchange = null
+    connection = undefined
     db.close()
   }
+  db.onclose = db.onversionchange = close
+  clearTimeout(idle)
+  idle = setTimeout(close, 1500)
+  return db.transaction(stores, mode)
+}
+
+async function read<T>(store: string, operation: (store: IDBObjectStore) => IDBRequest<T>) {
+  const tx = await libraryTransaction(store, 'readonly')
+  return new Promise<T>((resolve, reject) => {
+    const request = operation(tx.objectStore(store))
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
 }
 
 export function privateGlyphs(character?: string, policy: CandidatePolicy = {}) {
@@ -92,49 +107,73 @@ export async function deletePrivateGlyph(id: string) {
   }
 }
 
-export function installedPacks() {
-  return read<GlyphPack[]>('packs', (store) => store.getAll())
+// This local acceleration hint never enters a portable backup. Old and
+// restored schema-2 packs get a full verification on the next update.
+type LocalPack = GlyphPack & { committed?: Record<string, number> }
+
+function portablePack({ committed: _, ...pack }: LocalPack): GlyphPack {
+  return pack
+}
+
+export async function installedPacks() {
+  return (await read<LocalPack[]>('packs', (store) => store.getAll())).map(portablePack)
+}
+
+export async function committedChunk(pack: GlyphPack, digest: string, count: number) {
+  const local = await read<LocalPack | undefined>('packs', store => store.get(pack.id))
+  if (local && local.version === pack.version && local.name === pack.name && local.source === pack.source &&
+      local.committed?.[digest] === count) return local.count
 }
 
 async function packTransaction<T>(mode: IDBTransactionMode, run: (
   packs: IDBObjectStore, glyphs: IDBObjectStore, finish: (result: T) => void, fail: (error: Error) => void,
 ) => void): Promise<T> {
-  const db = await openLibrary()
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(['packs', 'packedGlyphs'], mode)
-      let result: T
-      let failure: Error | undefined
-      tx.oncomplete = () => resolve(result)
-      tx.onabort = () => reject(failure ?? tx.error ?? new Error(uiText("字库事务失败")))
-      run(tx.objectStore('packs'), tx.objectStore('packedGlyphs'), (value) => { result = value }, (error) => {
-        failure = error
-        tx.abort()
-      })
+  const tx = await libraryTransaction(['packs', 'packedGlyphs'], mode)
+  return new Promise<T>((resolve, reject) => {
+    let result: T
+    let failure: Error | undefined
+    tx.oncomplete = () => resolve(result)
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error(uiText("字库事务失败")))
+    run(tx.objectStore('packs'), tx.objectStore('packedGlyphs'), (value) => { result = value }, (error) => {
+      failure = error
+      tx.abort()
     })
-  } finally {
-    db.close()
-  }
+  })
 }
 
-export function packedGlyphs(character?: string, policy: CandidatePolicy = {}) {
+// Cursor iteration bounds decoded image memory even when a corpus has 100k rows.
+export function packedGlyphs(character?: string, policy: CandidatePolicy = {},
+  options: { offset?: number; limit?: number; matches?: (glyph: Glyph) => boolean; signal?: AbortSignal } = {}) {
   return packTransaction<Glyph[]>('readonly', (packs, glyphs, finish) => {
     const request = packs.getAll()
     request.onsuccess = () => {
-      const enabled = new Set((request.result as GlyphPack[]).filter((pack) => pack.enabled).map((pack) => pack.id))
+      const enabled = new Set((request.result as GlyphPack[])
+        .filter((pack) => pack.enabled && (!policy.dataset || policy.dataset === pack.name)).map((pack) => pack.id))
       if (!enabled.size) { finish([]); return }
-      const items = character ? glyphs.index('character').getAll(character) : glyphs.getAll()
-      items.onsuccess = () => finish((items.result as PackedGlyph[]).filter((glyph) =>
-        enabled.has(glyph.packId) && candidateCompatible(glyph, policy)))
+      const items = character ? glyphs.index('character').openCursor(character)
+        : enabled.size === 1 ? glyphs.index('packId').openCursor([...enabled][0]) : glyphs.openCursor()
+      const result: Glyph[] = []
+      let skip = options.offset ?? 0
+      items.onsuccess = () => {
+        const cursor = items.result
+        if (!cursor || options.signal?.aborted) { finish(result); return }
+        const glyph = cursor.value as PackedGlyph
+        if (enabled.has(glyph.packId) && candidateCompatible(glyph, policy) && (!options.matches || options.matches(glyph))) {
+          if (skip) skip--
+          else result.push(glyph)
+        }
+        if (options.limit && result.length >= options.limit) finish(result)
+        else cursor.continue()
+      }
     }
   })
 }
 
-export function installGlyphPack(pack: GlyphPack, records: PackedGlyph[]) {
+export function installGlyphPack(pack: GlyphPack, records: PackedGlyph[], digest?: string) {
   return packTransaction<number>('readwrite', (packs, glyphs, finish, fail) => {
     const request = packs.get(pack.id)
     request.onsuccess = () => {
-      const previous = request.result as GlyphPack | undefined
+      const previous = request.result as LocalPack | undefined
       if (previous && (previous.version !== pack.version || previous.name !== pack.name || previous.source !== pack.source)) {
         fail(new Error(uiText("此字库已安装不同版本或来源，请先卸载")))
         return
@@ -145,11 +184,46 @@ export function installGlyphPack(pack: GlyphPack, records: PackedGlyph[]) {
           fail(new Error(uiText("字库名称已使用")))
           return
         }
-        for (const glyph of records) glyphs.put(glyph)
-        const count = glyphs.index('packId').count(pack.id)
-        count.onsuccess = () => {
-          packs.put({ ...pack, enabled: previous?.enabled ?? true, count: count.result })
-          finish(count.result)
+        const unique = new Map(records.map(record => [record.id, record]))
+        if (!unique.size || [...unique.values()].some(record => record.packId !== pack.id)) {
+          fail(new Error(uiText("无效的字库分包清单")))
+          return
+        }
+        // One bounded batch of key-only checks instead of recounting the whole
+        // library for every part. IndexedDB serializes concurrent writers.
+        let remaining = unique.size
+        let count = previous?.count ?? 0
+        let overlap = false
+        const done = () => {
+          if (--remaining) return
+          // An actual change of rights or metadata invalidates older proofs.
+          const committed = !overlap && previous?.committed ? previous.committed : {}
+          if (digest && /^[a-f0-9]{64}$/.test(digest)) committed[digest] = unique.size
+          packs.put({ ...portablePack(pack), enabled: previous?.enabled ?? pack.enabled, count, committed })
+          finish(count)
+        }
+        for (const record of unique.values()) {
+          const key = glyphs.getKey(record.id)
+          key.onsuccess = () => {
+            if (key.result === undefined) {
+              count++
+              glyphs.add(record)
+              done()
+              return
+            }
+            const old = glyphs.get(record.id)
+            old.onsuccess = () => {
+              if (old.result?.packId !== pack.id) {
+                fail(new Error(uiText("无效的字库分包清单")))
+                return
+              }
+              if (JSON.stringify(old.result) !== JSON.stringify(record)) {
+                overlap = true
+                glyphs.put(record)
+              }
+              done()
+            }
+          }
         }
       }
     }
@@ -189,7 +263,7 @@ export interface LibraryContents {
 }
 const backupStores = ['glyphs', 'scans', 'packs', 'packedGlyphs']
 
-export async function snapshotLibrary(): Promise<LibraryContents> {
+export async function snapshotLibrary(includePacks = true, maxRows = Infinity): Promise<LibraryContents> {
   const db = await openLibrary()
   try {
     return await new Promise((resolve, reject) => {
@@ -198,14 +272,22 @@ export async function snapshotLibrary(): Promise<LibraryContents> {
       const scans = tx.objectStore('scans')
       const files = scans.getAll()
       const keys = scans.getAllKeys()
-      const packs = tx.objectStore('packs').getAll()
-      const packed = tx.objectStore('packedGlyphs').getAll()
-      tx.onabort = () => reject(tx.error)
+      const packs = includePacks ? tx.objectStore('packs').getAll() : undefined
+      let packed: IDBRequest<PackedGlyph[]> | undefined
+      let oversized = false
+      for (const name of includePacks ? backupStores : ['glyphs', 'scans']) {
+        const count = tx.objectStore(name).count()
+        count.onsuccess = () => {
+          if (count.result > maxRows) { oversized = true; tx.abort() }
+          else if (name === 'packedGlyphs') packed = tx.objectStore(name).getAll()
+        }
+      }
+      tx.onabort = () => reject(oversized ? new Error(uiText("备份记录过多，请单独备份个人字形。")) : tx.error)
       tx.oncomplete = () => resolve({
         glyphs: glyphs.result,
         scans: files.result.map((file, index) => ({ checksum: String(keys.result[index]), file })),
-        packs: packs.result,
-        packedGlyphs: packed.result,
+        packs: (packs?.result ?? []).map(portablePack),
+        packedGlyphs: packed?.result ?? [],
       })
     })
   } finally {
@@ -230,7 +312,8 @@ export async function restoreLibrary(contents: LibraryContents): Promise<void> {
           if (existing.result === undefined) {
             if (store.keyPath) store.add(value)
             else store.add(value, id)
-          } else if (!(value instanceof Blob) && JSON.stringify(existing.result) !== JSON.stringify(value)) {
+          } else if (!(value instanceof Blob) &&
+            JSON.stringify(store.name === 'packs' ? portablePack(existing.result) : existing.result) !== JSON.stringify(value)) {
             conflict = true
             tx.abort()
           }
@@ -248,7 +331,7 @@ export async function restoreLibrary(contents: LibraryContents): Promise<void> {
             tx.abort()
             return
           }
-          merge(tx.objectStore('packs'), pack.id, pack)
+          merge(tx.objectStore('packs'), pack.id, portablePack(pack))
         }
       }
       for (const item of contents.packedGlyphs) merge(tx.objectStore('packedGlyphs'), item.id, item)

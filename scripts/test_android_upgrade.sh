@@ -48,6 +48,16 @@ launch baseline
 adb shell dumpsys package "$package" > "$evidence/baseline-package.txt"
 grep -q 'versionName=0\.10\.0' "$evidence/baseline-package.txt"
 
+adb install -r work/android-stable/CalligraphyStudio-Android-0.11.0.apk | tee "$evidence/stable-install.txt"
+launch stable
+adb shell dumpsys package "$package" > "$evidence/stable-package.txt"
+grep -q 'versionName=0\.11\.0' "$evidence/stable-package.txt"
+
+adb install -r work/android-rc/CalligraphyStudio-Android-0.12.0-rc.1.apk | tee "$evidence/rc-install.txt"
+launch rc
+adb shell dumpsys package "$package" > "$evidence/rc-package.txt"
+grep -Fq 'versionName=0.12.0-rc.1' "$evidence/rc-package.txt"
+
 adb install -r "$candidate" | tee "$evidence/upgrade-install.txt"
 launch candidate
 adb shell dumpsys package "$package" > "$evidence/candidate-package.txt"
@@ -62,5 +72,11 @@ for field in 'appId|userId' 'dataDir' 'firstInstallTime'; do
   [[ "$before" == "$after" ]]
 done
 python scripts/test_android_update_screen.py --output "$evidence"
+adb shell cmd connectivity airplane-mode enable
+adb shell svc wifi disable
+adb shell svc data disable
+adb shell settings get global airplane_mode_on | tr -d '\r' | grep -qx 1
+adb shell am force-stop "$package"
+launch offline
 python scripts/test_android_typesetting.py --output "$evidence"
 echo 'PASS: existing production certificate accepted an in-place Android emulator upgrade; app ID, data path, and original install time preserved.'

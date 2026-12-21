@@ -15,6 +15,10 @@
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
+[0.12.0 · Corpus & Aesthetics](docs/CORPUS_AESTHETICS_012.md) · [역사 자형 자료](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md) · [릴리스 노트](release/RELEASE_NOTES_0.12.0.md)
+
+[작품 비교 예시와 편집용 프로젝트](https://github.com/styayur/calligra/releases/download/v0.12.0-rc.1/calligra-original-layout-v12.zip)에는 교정 전 판독이 포함되어 있습니다. 미교정 자료를 쓰려면 해당 자료를 직접 선택하고 원본과 대조하세요. 저장 공간을 비우기 전에 개인 자료를 백업하세요.
+
 ## 작품 예시
 
 [![한글 세로쓰기](docs/assets/screenshots/korean-vertical.png)](docs/assets/screenshots/korean-vertical.png)

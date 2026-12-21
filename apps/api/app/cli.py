@@ -52,6 +52,18 @@ def _require_rights(args: argparse.Namespace) -> None:
         )
 
 
+def import_pack_v1(args: argparse.Namespace) -> None:
+    from app.providers.pack_v1 import LocalChunks, PackProviderV1
+
+    _require_rights(args)
+    database, assets = _database_and_assets(args)
+    provider = PackProviderV1(LocalChunks(args.files))
+    result = GlyphImporter(assets, database).import_provider(provider)
+    _print_result(result)
+    if result.failed:
+        raise SystemExit(1)
+
+
 def import_manifest(args: argparse.Namespace) -> None:
     _require_rights(args)
     database, assets = _database_and_assets(args)
@@ -196,6 +208,13 @@ def build_parser() -> argparse.ArgumentParser:
     lmdb_parser.add_argument("--db-url")
     lmdb_parser.add_argument("--assets-dir")
     lmdb_parser.set_defaults(func=import_lmdb)
+
+    pack = subparsers.add_parser("import-pack-v1")
+    pack.add_argument("files", nargs="+", type=Path, help="Indexed pack directories or explicit local chunks")
+    pack.add_argument("--rights-confirmed", action="store_true")
+    pack.add_argument("--db-url")
+    pack.add_argument("--assets-dir")
+    pack.set_defaults(func=import_pack_v1)
 
     inspect = subparsers.add_parser("inspect-lmdb")
     inspect.add_argument("--lmdb", required=True)

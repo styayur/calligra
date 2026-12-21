@@ -3,14 +3,23 @@ import argparse
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
 
 
 def exercise(context, url):
     page = context.pages[0]
-    page.goto(url, wait_until="networkidle")
+    start = monotonic()
+    page.goto(url, wait_until="domcontentloaded")
+    expect(page.locator(".composer")).to_be_visible()
+    editor_ms = round(1000 * (monotonic() - start))
     page.wait_for_function("Boolean(navigator.serviceWorker.controller)")
+    controlled_ms = round(1000 * (monotonic() - start))
+    # A standalone Chrome window can inherit the OS language on Windows.
+    # Verify that the user's saved language survives an offline launch.
+    page.locator(".ui-language select").select_option("zh-CN")
+    page.wait_for_function("localStorage.getItem('calligra.ui-locale') === 'zh-CN'")
     cdp = context.new_cdp_session(page)
     assert cdp.send("Page.getInstallabilityErrors")["installabilityErrors"] == []
     manifest = cdp.send("Page.getAppManifest")
@@ -24,6 +33,15 @@ def exercise(context, url):
       return (await cache.keys()).filter((key) => /[.](gzip|woff2)$/.test(key.url)).length
     }"""
     assert page.evaluate(cache_fonts) == 0
+    shell_files = page.evaluate("""async () => {
+      const key = (await caches.keys()).find(k => k.startsWith('calligra:'))
+      const cache = await caches.open(key)
+      for (const item of ['index.html', 'demo/glyphs.json', 'japanese/glyphs.json',
+                          'fonts/catalog.json', 'licenses/HarfBuzz-COPYING.txt']) {
+        if (!await cache.match(new URL(item, document.baseURI))) throw Error('Missing ' + item)
+      }
+      return (await cache.keys()).length
+    }""")
     page.get_by_role("button", name="下载离线字体", exact=True).click()
     expect(page.get_by_role("button", name="离线字体已就绪", exact=True)).to_be_disabled(timeout=180_000)
     font_count = page.evaluate(cache_fonts)
@@ -33,6 +51,7 @@ def exercise(context, url):
     try:
         cdp.send("PWA.changeAppUserSettings", {"manifestId": install_id, "displayMode": "standalone"})
         context.set_offline(True)
+        launch = monotonic()
         with context.expect_page() as opened:
             cdp.send("PWA.launch", {"manifestId": install_id})
         app = opened.value
@@ -40,6 +59,9 @@ def exercise(context, url):
         app.wait_for_function("matchMedia('(display-mode: standalone)').matches")
         assert not app.evaluate("async () => await fetch('uncached-offline-probe').then(() => true, () => false)")
         composer = app.locator(".composer")
+        expect(composer).to_be_visible(timeout=30_000)
+        assert app.locator("html").get_attribute("lang") == "zh-CN"
+        launch_ms = round(1000 * (monotonic() - launch))
         composer.get_by_label("集字模式", exact=True).select_option("Korean")
         composer.get_by_label("集字内容").fill("한漢A")
         composer.get_by_role("button", name="生成作品", exact=True).click()
@@ -57,6 +79,8 @@ def exercise(context, url):
         context.set_offline(False)
         cdp.send("PWA.uninstall", {"manifestId": install_id})
     return {"url": url, "installed_app_id": install_id, "cached_fonts": font_count,
+            "shell_files": shell_files, "editor_ms": editor_ms, "controlled_ms": controlled_ms,
+            "offline_editor_ms": launch_ms, "browser": context.browser.version,
             "standalone_launch": True, "network_disabled": True, "draft_restore": True,
             "exported_glyphs": [g["identity"]["text"] for g in project["glyphs"]]}
 

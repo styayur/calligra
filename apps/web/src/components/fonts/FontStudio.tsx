@@ -6,7 +6,7 @@ import { CompanionControls } from '../editor/CompanionControls'
 import { localWorkbench, type CompanionStatus } from '../../api/localWorkbench'
 import { saveFile } from '../../lib/download'
 import { textCharacters, variationPairs } from '../../lib/identity'
-import { packedGlyphs, privateGlyphs } from '../../lib/privateLibrary'
+import { installedPacks, packedGlyphs, privateGlyphs } from '../../lib/privateLibrary'
 import type { Glyph } from '../../types'
 import { useEditorStore } from '../../stores/editor'
 
@@ -45,12 +45,41 @@ export function FontStudio({ projectGlyphs, fromProject, onDocument }: {
   const [companion, setCompanion] = useState<CompanionStatus>({ ready: false })
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [large, setLarge] = useState(false)
+  const matches = (actual: string | null | undefined, filter: string) => !filter.trim() || actual?.includes(filter.trim())
   useEffect(() => {
-    void Promise.all([privateGlyphs(), packedGlyphs()]).then((groups) => setLibrary(groups.flat())).catch(() => setStatus(uiText("无法读取个人字库")))
-  }, [])
+    const controller = new AbortController()
+    const { signal } = controller
+    setLoading(true)
+    const load = async () => {
+      const packs = await installedPacks()
+      const bounded = packs.reduce((n, pack) => n + (pack.enabled ? pack.count : 0), 0) > 1024
+      const personal = await privateGlyphs()
+      const entries = bounded ? [] : await packedGlyphs(undefined, {}, { signal })
+      const chars = [...new Set(textCharacters(text).filter((c) => c.trim()))]
+      if (bounded && chars.length <= 512 && (source === 'library' || recommend)) {
+        for (const char of chars) {
+          if (signal.aborted) return
+          entries.push(...await packedGlyphs(char, {}, { signal, limit: 8, matches: (g) =>
+            eligible(g) && (source === 'project'
+              ? projectGlyphs.some((item) => item.source.writing_tradition === g.source.writing_tradition)
+              : Boolean(matches(g.source.work, filters.work) && matches(g.source.style, filters.style) &&
+                matches(g.source.calligrapher || g.source.designer, filters.author))) }))
+        }
+      }
+      if (!signal.aborted) {
+        setLarge(bounded)
+        setLibrary([...personal, ...entries])
+      }
+    }
+    const timer = setTimeout(() => void load().catch(() => {
+      if (!signal.aborted) { setLibrary([]); setStatus(uiText("无法读取个人字库")) }
+    }).finally(() => { if (!signal.aborted) setLoading(false) }), 120)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [text, source, recommend, filters, projectGlyphs])
   useEffect(() => () => { if (preview) document.fonts.delete(preview) }, [preview])
 
-  const matches = (actual: string | null | undefined, filter: string) => !filter.trim() || actual?.includes(filter.trim())
   const target = [...new Set(textCharacters(text).filter((character) => character.trim()))]
   const glyphs = (source === 'library' ? library : projectGlyphs).filter((glyph) =>
     (!target.length || target.includes(glyph.character)) && matches(glyph.source.work, filters.work) &&
@@ -73,7 +102,7 @@ export function FontStudio({ projectGlyphs, fromProject, onDocument }: {
     glyphs.find((glyph) => glyph.id === chosen[character]) || glyphs[0])
   const missing = target.filter((character) => !byCharacter.has(character))
   const usePrivate = selected.some((glyph) => glyph.source.license === userPermission)
-  const ready = selected.length > 0 && selected.length <= 512 && !!formats.length &&
+  const ready = !loading && selected.length > 0 && selected.length <= 512 && !!formats.length &&
     /^[A-Za-z][A-Za-z0-9 -]{1,47}$/.test(family) && (!usePrivate || approved)
 
   const exportFont = async (compile: boolean) => {
@@ -118,6 +147,7 @@ export function FontStudio({ projectGlyphs, fromProject, onDocument }: {
         </select></label>
         <label>{uiText("字体名称")}<input value={family} maxLength={48} onChange={(event) => setFamily(event.target.value)} /></label>
         <label>{uiText("目标文字")}<textarea value={text} maxLength={4096} onChange={(event) => setText(event.target.value)} placeholder={uiText("留空使用筛选出的全部字形")} /></label>
+        {large && <p className="field-hint">{uiText("大字库按目标文字检索，最多 512 字，每字至多 8 个合规候选。")}</p>}
         <details className="advanced">
           <summary>{uiText("筛选字形与高级格式")}</summary>
           {([['work', uiText("作品")], ['author', uiText("书家")], ['style', uiText("书体")]] as const).map(([key, label]) =>

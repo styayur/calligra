@@ -7,8 +7,10 @@ import { SourcePolicyControls } from './SourcePolicyControls'
 import { DEFAULT_TYPOGRAPHY, TypographyControls } from './TypographyControls'
 import { usesRegionalFonts, DEFAULT_POLICY, type CandidatePolicy } from '../../lib/candidatePolicy'
 import { layoutText, placeGlyph, textLines, validLayoutDimensions } from '../../lib/composition'
+import { profileCandidates, referenceContext, selectSequence, type ProfileCandidate } from '../../lib/beam'
+import { balanceOriginals } from '../../lib/opticalFlow'
 import { useEditorStore } from '../../stores/editor'
-import type { BatchLayout, CompositionSettings, Glyph, TextLanguage } from '../../types'
+import type { BatchLayout, CompositionSettings, TextLanguage } from '../../types'
 import { Button } from '../ui'
 import { installedPacks } from '../../lib/privateLibrary'
 import type { AdvancedTypography } from '../../types/typesetting'
@@ -203,35 +205,52 @@ export function BatchComposer({ active }: { active: boolean }) {
         margin,
         punctuation,
       })
+      const characters = plan.positions.map((p) => p.character)
+      const vertical = layout === 'vertical-rtl'
+      const originals = new Map<string, ProfileCandidate[]>()
       const found = await resolveCharacters(
-        plan.positions.map((p) => p.character),
+        characters,
         async (character) => {
           if (isLacuna(character)) return undefined
           // Initial composition fetches a small page; further variants load only on selection.
-          const page = await initialCandidates(character, source, (regional || policy.dataset) ? '' : style, 4, undefined, { ...policy, vertical: layout === 'vertical-rtl' })
+          const page = await initialCandidates(character, source, (regional || policy.dataset) ? '' : style, 4, undefined, { ...policy, vertical })
+          if (source === 'original' || (source === 'all' && policy.dataset)) {
+            const items = page.items.filter((g) => g.provenance.type === 'original').slice(0, 4)
+            originals.set(character, await profileCandidates(character, items))
+          }
           return page.items[0]
         },
         (done, total) => setStatus(uiText("正在加载字库 {{v0}}/{{v1}} 个不同字…", { v0: done, v1: total })),
       )
-      const resolved = new Map<string, Glyph>()
-      found.forEach((glyph, character) => {
-        if (glyph) resolved.set(character, glyph)
-      })
+      let selected: (string | null)[] = []
+      if ([...originals.values()].some((items) => items.length > 1)) {
+        const axis = vertical ? 'x' : 'y'
+        const lineStarts = new Set(plan.positions.flatMap((p, i) =>
+          p[axis] !== plan.positions[i - 1]?.[axis] ? [i] : []))
+        selected = await selectSequence(characters, originals, referenceContext(characters, originals), {
+          policy, width: 8, variation: .2, flow: { vertical, intensity: 1 }, lineStarts,
+        })
+      }
       const missingHint = regional ? uiText("可选择其他字体，或启用缺字补字。") : uiText("可换书体或字形来源。")
       let offset = 0
       const slots: RestorationSlot[] = []
       const tradition = policy.writing_tradition === 'Korean' || policy.writing_tradition === 'Japanese'
         ? policy.writing_tradition : 'Chinese'
-      const initial = plan.positions.flatMap((p) => {
+      const initial = plan.positions.map((p, index) => {
         const start = text.indexOf(p.character, offset)
         const end = start + p.character.length
         if (start >= 0) offset = end
-        const glyph = resolved.get(p.character)
+        // Retain the provider's first choice if local analysis was unavailable.
+        const glyph = originals.get(p.character)?.find((item) => item.id === selected[index])?.glyph ?? found.get(p.character)
         const range = start >= 0 ? { start, end } : undefined
         if (!glyph && range) slots.push({ ...range, text: p.character, x: p.x, y: p.y, size: plan.size, tradition })
-        return glyph ? [{ ...placeGlyph(glyph, p.x, p.y, plan.size), textRange: range }] : []
+        return glyph ? { ...placeGlyph(glyph, p.x, p.y, plan.size), textRange: range } : undefined
       })
-      const { glyphs, records, missing: pending } = await restore(initial, slots, previousProject)
+      if (layout !== 'grid' && originals.size) {
+        const profiles = new Map([...originals.values()].flat().map(({ id, profile }) => [id, profile]))
+        balanceOriginals(initial, profiles, vertical, plan.size)
+      }
+      const { glyphs, records, missing: pending } = await restore(initial.filter(g => g !== undefined), slots, previousProject)
       const missing = [...new Set(pending.map((slot) => slot.text))]
       if (useEditorStore.getState().project !== previousProject)
         throw new Error(uiText("作品已更改，请重新生成以应用这段文字。"))

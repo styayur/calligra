@@ -8,6 +8,8 @@ from pathlib import Path
 from PIL import Image
 import regex
 
+from app.services import historical_ocr
+
 MODELS = {
     "chi_sim": r"\p{Script=Han}",
     "chi_tra": r"\p{Script=Han}",
@@ -19,9 +21,11 @@ MODEL_SIZE_LIMIT = 80 * 1024 * 1024
 
 
 def available_models(root: Path | None) -> list[str]:
-    if root is None or not root.is_dir() or not find_spec("tesserocr"):
+    if root is None or not root.is_dir():
         return []
-    present = []
+    present = historical_ocr.installed(root) if find_spec("onnxruntime") else []
+    if not find_spec("tesserocr"):
+        return present
     for language in MODELS:
         path = root / f"{language}.traineddata"
         try:
@@ -32,7 +36,22 @@ def available_models(root: Path | None) -> list[str]:
     return present
 
 
+def decode_crop(encoded: str) -> Image.Image:
+    if len(encoded) > 600_000:
+        raise ValueError("OCR crop bytes exceed the supported limit")
+    payload = base64.b64decode(encoded, validate=True)
+    with Image.open(BytesIO(payload), formats=["PNG"]) as source:
+        if max(source.size) > 384:
+            raise ValueError("OCR crops cannot exceed 384 pixels per side")
+        alpha = source.convert("RGBA")
+    canvas = Image.new("RGB", alpha.size, "white")
+    canvas.paste(alpha, mask=alpha.getchannel("A"))
+    return canvas
+
+
 def recognize_glyphs(images: list[str], language: str, model_root: Path):
+    if language in historical_ocr.PROFILES:
+        return historical_ocr.recognize(map(decode_crop, images), language, model_root)
     if language not in MODELS:
         raise ValueError("Unsupported OCR language")
     try:
@@ -48,16 +67,7 @@ def recognize_glyphs(images: list[str], language: str, model_root: Path):
     try:
         with PyTessBaseAPI(path=str(model_root), lang=language, psm=PSM.SINGLE_CHAR, oem=OEM.LSTM_ONLY) as engine:
             for encoded in images:
-                if len(encoded) > 600_000:
-                    raise ValueError("OCR crop bytes exceed the supported limit")
-                payload = base64.b64decode(encoded, validate=True)
-                with Image.open(BytesIO(payload), formats=["PNG"]) as source:
-                    if max(source.size) > 384:
-                        raise ValueError("OCR crops cannot exceed 384 pixels per side")
-                    alpha = source.convert("RGBA")
-                canvas = Image.new("RGB", alpha.size, "white")
-                canvas.paste(alpha, mask=alpha.getchannel("A"))
-                engine.SetImage(canvas)
+                engine.SetImage(decode_crop(encoded))
                 engine.SetSourceResolution(300)
                 text = engine.GetUTF8Text().strip()
                 score = engine.MeanTextConf()

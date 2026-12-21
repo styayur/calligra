@@ -4,19 +4,40 @@ const generation = prefix + '@@REVISION@@'
 const shell = @@SHELL@@
 const fonts = @@FONTS@@
 const absolute = (file) => new URL(file, scope).href
-const shellUrls = new Set(shell.map(absolute))
+const resources = @@RESOURCES@@
+const shellUrls = new Set([...Object.keys(shell), ...resources.map(([name]) => name)].map(absolute))
 
-async function cacheInGroups(cache, files) {
-  for (let index = 0; index < files.length; index += 8) {
-    const requests = files.slice(index, index + 8).map((file) =>
-      new Request(absolute(file), { cache: 'reload' }))
-    await cache.addAll(requests)
+async function installShell(cache) {
+  const files = Object.keys(shell)
+  // Never accept HTML fallback pages or mix files from two Pages deployments.
+  const request = (file, integrity) => new Request(absolute(file), { cache: 'no-cache', redirect: 'error', integrity })
+  const response = await fetch(request('offline-resources.bin', '@@INTEGRITY@@'))
+  if (!response.ok) throw new Error('Offline resources unavailable')
+  const bytes = await response.arrayBuffer()
+  await cache.addAll(files.map(file => request(file, shell[file])))
+  let offset = 0
+  for (let index = 0; index < resources.length; index += 16) {
+    await Promise.all(resources.slice(index, index + 16).map(([file, length, type]) => {
+      const data = new Uint8Array(bytes, offset, length)
+      offset += length
+      return cache.put(absolute(file), new Response(data, { headers: { 'Content-Type': type } }))
+    }))
+  }
+  // An upgrade must keep already prepared fonts usable without the network.
+  for (const key of await caches.keys()) {
+    if (!key.startsWith(prefix) || key === generation) continue
+    const previous = await caches.open(key)
+    for (const file of Object.keys(fonts)) {
+      const url = absolute(file)
+      const old = await previous.match(url)
+      if (old && await matchesFont(old, file)) await cache.put(url, old)
+    }
   }
 }
 
 self.addEventListener('install', (event) => {
   // The active worker keeps serving its own complete shell until all its tabs close.
-  event.waitUntil(caches.open(generation).then((cache) => cacheInGroups(cache, shell))
+  event.waitUntil(caches.open(generation).then(installShell)
     .catch(async (error) => { await caches.delete(generation); throw error }))
 })
 
@@ -29,19 +50,22 @@ self.addEventListener('activate', (event) => {
   })())
 })
 
-async function cachedFont(cache, file, url) {
+async function matchesFont(response, file) {
+  const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer())
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('') === fonts[file]
+}
+
+async function cachedFont(cache, file, url, required = false) {
   const cached = await cache.match(url)
   if (cached) return cached
   const response = await fetch(new Request(url, { cache: 'reload', redirect: 'error' }))
   if (!response.ok) throw new Error('Font download failed')
-  const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer())
-  const checksum = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-  if (checksum !== fonts[file]) throw new Error('Font checksum differs from the offline build')
+  if (!await matchesFont(response, file)) throw new Error('Font checksum differs from the offline build')
   try {
     await cache.put(url, response.clone())
   } catch (error) {
     // A full browser cache must not block ordinary, online composition.
-    if (error.name !== 'QuotaExceededError') throw error
+    if (required || error.name !== 'QuotaExceededError') throw error
   }
   return response
 }
@@ -68,7 +92,9 @@ self.addEventListener('message', (event) => {
       const cache = await caches.open(generation)
       const entries = Object.keys(fonts)
       if (event.data.type === 'offline-prepare') {
-        for (const file of entries) await cachedFont(cache, file, absolute(file))
+        for (let i = 0; i < entries.length; i += 2) {
+          await Promise.all(entries.slice(i, i + 2).map(file => cachedFont(cache, file, absolute(file), true)))
+        }
       }
       const cached = await Promise.all(entries.map((file) => cache.match(absolute(file))))
       port.postMessage({ ready: cached.every(Boolean) })

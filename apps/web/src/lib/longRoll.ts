@@ -3,6 +3,9 @@ import type { Glyph } from '../types'
 import type { TextRun } from '../types/typesetting'
 import { textLines } from './composition'
 import { loadImage } from './featureCache'
+import { balanceTrack, isFlowCharacter, type OpticalCell } from './opticalFlow'
+import { sourceCrop } from './inkGeometry'
+import type { VisualProfile } from './visual'
 import type { RestorationRecord } from './glyphRestoration'
 import type { ArtworkPage } from './hybridPdf'
 
@@ -18,6 +21,7 @@ export interface RollSlot {
   row: number
   column: number
   glyph: Glyph | null
+  position?: Glyph['transform']
   cost: number | null
   start?: number
   end?: number
@@ -30,12 +34,66 @@ export interface RollPage {
   restorations?: RestorationRecord[]
 }
 
+/** Keep the requested pitch. Only a self-contained, single-page composition
+ * can center its occupied rectangle without losing registration across pages. */
+export function rollGrid(page: RollPage, options: RollOptions, singlePage: boolean) {
+  const pitchX = 704 / options.columns, pitchY = 980 / options.rows
+  const size = Math.min(pitchX, pitchY)
+  const origin = (indices: number[], count: number, pitch: number) =>
+    singlePage && indices.length ? (count - 1 - Math.max(...indices) - Math.min(...indices)) * pitch / 2 : 0
+  const left = 48 + origin(page.slots.map((s) => s.column), options.columns, pitchX)
+  const top = 50 + origin(page.slots.map((s) => s.row), options.rows, pitchY)
+  return { pitchX, pitchY, size, center: (slot: RollSlot) => ({
+    x: left + (slot.column + .5) * pitchX, y: top + (slot.row + .5) * pitchY,
+  }) }
+}
+
+export function startsTrack(slot: RollSlot, vertical: boolean) {
+  return (vertical ? slot.row : slot.column) === 0
+}
+
+/** Persist the final per-occurrence position for preview, PDF and the ZIP
+ * manifest. Multiple occurrences can share one immutable source glyph. */
+export function balanceRollPage(page: RollPage, grid: ReturnType<typeof rollGrid>,
+  profiles: ReadonlyMap<string, VisualProfile>, vertical: boolean) {
+  const { pitchX, pitchY, size } = grid
+  const track: { cell: OpticalCell; position: Glyph['transform'] }[] = []
+  const flush = () => {
+    const balanced = balanceTrack(track.map(({ cell }) => cell), vertical, 1)
+    balanced.forEach(({ x, y, scale }, i) => {
+      const { position } = track[i]
+      position.x = x * size
+      position.y = y * size
+      position.scaleX *= scale
+      position.scaleY *= scale
+    })
+    track.length = 0
+  }
+  for (const slot of page.slots) {
+    if (startsTrack(slot, vertical)) flush()
+    if (!slot.glyph) { flush(); continue }
+    const { width, height } = slot.glyph.asset
+    const factor = size * .86 / Math.max(width, height)
+    const { x, y } = grid.center(slot)
+    const position = slot.position = { x, y, scaleX: factor, scaleY: factor, rotation: 0, skewX: 0, skewY: 0 }
+    const profile = profiles.get(slot.glyph.id)
+    if (!profile || profile.empty || !isFlowCharacter(slot.character, vertical)) {
+      flush()
+      continue
+    }
+    track.push({ position, cell: { profile, crop: sourceCrop(slot.glyph), width: width * factor / size, height: height * factor / size,
+      x: x / size, y: y / size, cellX: x / size, cellY: y / size, cellWidth: pitchX / size, cellHeight: pitchY / size } })
+  }
+  flush()
+}
+
 export function rollArtwork(page: RollPage, options: RollOptions): ArtworkPage {
   const size = Math.min(704 / options.columns, 980 / options.rows)
   return { width: 800, height: 1100, background: '#ffffff', glyphs: page.slots.flatMap((slot) => {
     if (!slot.glyph) return []
     const glyph = slot.glyph
     if (page.measured) return [glyph]
+    if (slot.position) return [{ ...glyph, transform: slot.position }]
     const factor = size * .86 / Math.max(glyph.asset.width, glyph.asset.height)
     return [{ ...glyph, transform: {
       x: 48 + (slot.column + .5) * 704 / options.columns,
@@ -85,15 +143,21 @@ export async function renderRollPage(
 ) {
   canvas.width = 800 * scale
   canvas.height = 1100 * scale
-  const ctx = canvas.getContext('2d')!
+  // Preview readback and PNG encoding must use the same raster path.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.scale(scale, scale)
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, 800, 1100)
   const images = new Map<string, HTMLImageElement>()
-  for (const g of rollArtwork(page, options).glyphs) {
+  const glyphs = rollArtwork(page, options).glyphs
+  for (const g of glyphs) {
     signal?.throwIfAborted()
     if (!images.has(g.asset.url)) images.set(g.asset.url, await loadImage(g.asset.url))
-    signal?.throwIfAborted()
+  }
+  // Paint only a complete page. Async image loads cannot otherwise prevent
+  // a partial preview from being read while the page is still rendering.
+  signal?.throwIfAborted()
+  for (const g of glyphs) {
     const image = images.get(g.asset.url)!
     const transform = g.transform
     ctx.save()

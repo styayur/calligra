@@ -1,6 +1,6 @@
 # Contributing
 
-Calligraphy Studio combines a React/Konva editor, an Electron desktop shell, a Capacitor Android target, a static Pages build, and an optional FastAPI glyph service. Keep platform behavior explicit.
+Calligra combines a React/Konva editor, an installable PWA on desktop, a Capacitor Android target, a static Pages build and an optional FastAPI glyph service. Keep platform behavior explicit.
 
 ## Development
 
@@ -11,7 +11,7 @@ cd apps/web
 npm ci
 npm run typecheck
 npm run test:visual
-npm run build:desktop
+npm run build:offline
 ```
 
 API:
@@ -22,7 +22,7 @@ python -m pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Browser regression tests are documented in the README. Add screenshots for visible UI changes and test Windows, Pages-sized, and mobile layouts where relevant.
+The [Verify workflow](.github/workflows/ci.yml) lists the browser regression commands. Add screenshots for visible UI changes and test Windows, Pages-sized, and mobile layouts where relevant.
 
 ## Asset and data rules
 

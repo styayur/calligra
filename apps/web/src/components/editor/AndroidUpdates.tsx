@@ -1,4 +1,5 @@
 import { uiText } from "../../i18n"
+import { APP_VERSION } from '../../lib/version'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 
@@ -45,7 +46,8 @@ function UpdateControls() {
       if (result.available) {
         setOffer(result)
         setVisible(true)
-      } else if (!automatic) setStatus(uiText("当前已是最新正式版本。"))
+      } else if (!automatic) setStatus(APP_VERSION.includes('-rc.')
+        ? uiText("当前为候选版，暂无更新的正式版。") : uiText("当前已是最新正式版本。"))
     } catch {
       if (!automatic) setStatus(uiText("无法检查正式更新，请稍后重试。"))
     } finally { setBusy(false) }

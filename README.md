@@ -15,6 +15,10 @@
   <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 </p>
 
+[0.12.0 · Corpus & Aesthetics](docs/CORPUS_AESTHETICS_012.md) · [Historical packs](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md) · [Release notes](release/RELEASE_NOTES_0.12.0.md)
+
+The [paired works and editable projects](https://github.com/styayur/calligra/releases/download/v0.12.0-rc.1/calligra-original-layout-v12.zip) include historical readings awaiting review. Select a provisional pack explicitly to compose with it. Check each reading against its page. Back up personal material before clearing storage.
+
 ## Examples
 
 [![Vertical Hangul calligraphy](docs/assets/screenshots/korean-vertical.png)](docs/assets/screenshots/korean-vertical.png)

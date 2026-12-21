@@ -27,7 +27,7 @@ class BatchComposeService:
         self.fallback_service = fallback_service
         self.asset_store = asset_store
 
-    def _lines(self, text: str) -> list[list[str]]:
+    def lines(self, text: str) -> list[list[str]]:
         normalized = text.replace("\r\n", "\n").replace("\r", "\n")
         lines = [[character for character in regex.findall(r"\X", line) if not character.isspace()] for line in normalized.split("\n")]
         return [line for line in lines if line] or [[character for character in normalized if not character.isspace()]]
@@ -86,9 +86,11 @@ class BatchComposeService:
                 )
         return result
 
-    def compose(self, session: Session, request: BatchComposeRequest) -> BatchComposeResponse:
-        lines = self._lines(request.text)
-        if request.writing_tradition == "Japanese" and self.asset_store and request.dataset in (None, "Yuji Japanese Fonts"):
+    def compose(self, session: Session, request: BatchComposeRequest, *, provenance: str | None = None,
+                work: str | None = None) -> BatchComposeResponse:
+        lines = self.lines(request.text)
+        if (provenance != "original" and request.writing_tradition == "Japanese" and self.asset_store
+                and request.dataset in (None, "Yuji Japanese Fonts")):
             from app.config import PROJECT_ROOT
             from app.providers.font_manifest import FontManifestProvider
             characters = {c for line in lines for c in line}
@@ -116,6 +118,8 @@ class BatchComposeService:
                     writing_tradition=request.writing_tradition, locale=request.locale,
                     script=request.script, variant_type=request.variant_type, mode=request.mode,
                     commercial_only=request.commercial_only,
+                    provenance_type=provenance, work=work,
+                    exclude_provisional=not request.dataset,
                     limit=1,
                 )
                 glyph = exact.items[0] if exact.items else None

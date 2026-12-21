@@ -51,7 +51,7 @@ def main():
     parser.add_argument("--origin", type=exact_origin, action="append",
                         help="Exact origin authorized to use the token (defaults to official Calligra Pages)")
     parser.add_argument("--libreoffice", type=Path, help="Local LibreOffice executable for PDF")
-    parser.add_argument("--ocr-model-dir", type=Path, help="Local optional Tesseract model directory")
+    parser.add_argument("--ocr-model-dir", type=Path, help="Local optional Tesseract or historical OCR model directory")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")

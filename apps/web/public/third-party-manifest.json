@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "components": [
     {
       "id": "application",
       "name": "Calligra",
       "category": "application",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "source_uri": "https://github.com/styayur/calligra",
       "license": "GPL-3.0-or-later",
       "license_text": {
@@ -238,7 +238,7 @@
     },
     {
       "id": "unicode-layout-data",
-      "name": "Unicode Character Database layout properties",
+      "name": "Unicode Character Database layout and variant properties",
       "category": "data",
       "version": "18.0.0",
       "source_uri": "https://www.unicode.org/Public/18.0.0/ucd/",
@@ -247,7 +247,7 @@
         "path": "licenses/Unicode-3.0.txt",
         "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
       },
-      "notes": "Vertical_Orientation lookup generated from the official UCD. The line breaking data used by the locked @cto.af/linebreak dependency is covered by the Unicode data licence."
+      "notes": "Vertical_Orientation and selected Unihan_Variants properties generated from the official UCD. The line breaking data used by the locked @cto.af/linebreak dependency is covered by the Unicode data licence."
     },
     {
       "id": "android-native",

@@ -1,8 +1,10 @@
+import { readingLabel } from '../../lib/glyphPacks'
 import { uiText } from "../../i18n"
 import { useState } from 'react'
 import { Copy, Trash2, X } from 'lucide-react'
 import { useEditorStore } from '../../stores/editor'
 import { SimilarGlyphs } from './SimilarGlyphs'
+import { SourceLocation } from '../glyph-browser/SourceStudy'
 import { Button } from '../ui'
 import type { GlyphTransform } from '../../types'
 import { semanticIdentity } from '../../lib/identity'
@@ -205,7 +207,7 @@ export function Inspector() {
             {
               {
                 font: uiText("字体字形"),
-                original: glyph.metadata?.history_unverified ? uiText("用户导入") : uiText("原帖字形"),
+                original: readingLabel(glyph),
                 fallback: uiText("结构替补"),
                 generated: uiText("生成字形"),
               }[glyph.provenance.type]
@@ -216,6 +218,8 @@ export function Inspector() {
         </div>
         {scanned && <Button variant="secondary" size="sm" onClick={() => void viewScan()}>{uiText("下载原图")}</Button>}
         {scanError && <p role="status">{scanError}</p>}
+        <SourceLocation key={JSON.stringify([glyph.glyph_id, glyph.source.source_checksum,
+          glyph.metadata?.page_sha256, glyph.metadata?.source_bbox])} glyph={glyph} />
         <details className="advanced provenance-details"><summary>{uiText("来源详情 / Glyph details")}</summary>
           <dl>
             <dt>Semantic character</dt><dd>{semanticIdentity(glyph).text}</dd>

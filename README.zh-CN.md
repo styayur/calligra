@@ -15,6 +15,10 @@
   <a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 </p>
 
+[0.12.0 · 语料与美学](docs/CORPUS_AESTHETICS_012.md) · [历史字库](docs/CORPUS.md) · [API v1](docs/EXTENSIONS.md) · [发行说明](release/RELEASE_NOTES_0.12.0.md)
+
+[七组对照作品与可编辑工程](https://github.com/styayur/calligra/releases/download/v0.12.0-rc.1/calligra-original-layout-v12.zip)中含待校释文。使用待校包集字时须明确选库，逐字核对原页。清理存储前先备份个人资料。
+
 ## 作品示例
 
 [![中文草书长卷](docs/assets/screenshots/chinese-long-scroll.png)](docs/assets/screenshots/chinese-long-scroll.png)

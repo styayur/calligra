@@ -53,8 +53,9 @@ export function Toolbar({ onCreateFont }: { onCreateFont: () => void }) {
       const response = await fetch(exportStagePng({ scale, transparent }))
       const artwork = await response.blob()
       const files = await attributionFiles(project.glyphs, { commercialOnly })
-      // Share-alike material travels as one package so obligations cannot be lost.
-      const packaged = hasShareAlike(project.glyphs)
+      // Browsers can block a second download and Android opens one share sheet at a time.
+      const packaged = hasShareAlike(project.glyphs) || project.glyphs.some(g =>
+        g.provenance.type === 'original' && g.source.rights?.attribution_required === true)
       const result = packaged
         ? await saveFile(`${projectName || uiText("集字作品")}.zip`, zipFiles([{ name:'artwork.png', data:new Uint8Array(await artwork.arrayBuffer()) }, ...files]))
         : await saveFile(`${projectName || uiText("集字作品")}.png`, artwork)

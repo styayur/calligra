@@ -4,6 +4,7 @@ import { fontGlyphs } from './fonts'
 import type { Glyph } from '../types'
 import { candidateCompatible, type CandidatePolicy } from '../lib/candidatePolicy'
 import { historicalGlyphs } from './historical'
+import { pendingReading } from '../lib/glyphPacks'
 import { installedPacks, packedGlyphs, privateGlyphs } from '../lib/privateLibrary'
 export type CandidateSource = 'fonts' | 'original' | 'all' | 'fallback' | 'private'
 export interface CandidatePage {
@@ -26,20 +27,25 @@ export async function candidatePage(
     const items = await privateGlyphs(character, policy)
     return { items: items.slice(offset, offset + limit), hasMore: offset + limit < items.length, warning: '' }
   }
-  if (source === 'all' && policy.dataset) {
+  const packedPage = () => packedGlyphs(character, policy, {
+    offset, limit: limit + 1, matches: (g) =>
+      (!pendingReading(g) || policy.dataset === g.source.dataset) && (!style || g.source.style === style),
+  })
+  if ((source === 'all' || source === 'original') && policy.dataset) {
     const pack = (await installedPacks().catch(() => [])).find((pack) => pack.name === policy.dataset)
     if (pack) {
-      const items = await packedGlyphs(character, policy)
-      return { items: items.slice(offset, offset + limit), hasMore: offset + limit < items.length, warning: pack.enabled ? '' : uiText("可选字库已禁用") }
+      const items = await packedPage()
+      return { items: items.slice(0, limit), hasMore: items.length > limit, warning: pack.enabled ? '' : uiText("可选字库已禁用") }
     }
   }
   const page = await catalogPage(character, source, style, offset, limit, policy)
-  if (source !== 'all' || offset !== 0) return page
+  if (source !== 'all' && source !== 'original') return page
   const [privateItems, packedItems] = await Promise.all([
-    privateGlyphs(character, policy).catch(() => []), packedGlyphs(character, policy).catch(() => []),
+    source === 'all' ? privateGlyphs(character, policy).catch(() => []) : [], packedPage().catch(() => []),
   ])
-  const local = [...privateItems, ...packedItems].filter((glyph) => !style || glyph.source.style === style)
-  return { ...page, items: [...page.items, ...local.slice(0, limit)] }
+  const personal = privateItems.filter((glyph) => !style || glyph.source.style === style)
+  return { ...page, items: [...page.items, ...personal.slice(offset, offset + limit), ...packedItems.slice(0, limit)],
+    hasMore: page.hasMore || packedItems.length > limit || offset + limit < personal.length }
 }
 
 function catalogPage(
@@ -71,7 +77,8 @@ function catalogPage(
       ...(fonts.status === 'fulfilled' ? fonts.value : []),
       ...(library.status === 'fulfilled'
         ? library.value.items.filter(
-            (g) => g.provenance.type === (source === 'fallback' ? 'fallback' : 'original') && g.source.dataset !== 'Demo' && candidateCompatible(g, policy),
+            (g) => g.provenance.type === (source === 'fallback' ? 'fallback' : 'original') && g.source.dataset !== 'Demo' &&
+              (!pendingReading(g) || policy.dataset === g.source.dataset) && candidateCompatible(g, policy),
           )
         : []),
       ...(historical.status === 'fulfilled' ? historical.value : []),

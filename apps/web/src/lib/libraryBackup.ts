@@ -42,8 +42,8 @@ function fromBase64(encoded: string, limit: number): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(text, (character) => character.charCodeAt(0))
 }
 
-export async function exportLibraryBackup(): Promise<Blob> {
-  const snapshot = await snapshotLibrary()
+export async function exportLibraryBackup(includePacks = true): Promise<Blob> {
+  const snapshot = await snapshotLibrary(includePacks, MAX_ROWS)
   const scans: ScanReceipt[] = []
   const storedSize = snapshot.scans.reduce((total, { file }) => total + Math.ceil(file.size / 3) * 4, 0)
   if (storedSize > LIMIT) throw new Error(uiText("个人字库备份超过 192 MiB。"))
