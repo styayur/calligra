@@ -46,3 +46,5 @@ Calligra distinguishes sourced historical glyphs, digital fonts and IDS componen
 Prepare offline fonts while connected, then work offline. Back up projects and personal libraries before changing browser profiles or site origins. [Migration and backup guide](docs/MIGRATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 The app is GPL-3.0-or-later. Check the release SHA256SUMS.txt before installing. Each bundled source retains its own rights and attribution.
+
+[Additional AGPL option for selected application files](APPLICATION-LICENSE.md)

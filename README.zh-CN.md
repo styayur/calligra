@@ -36,3 +36,5 @@ Windows、macOS 和 Linux 可使用 [PWA](https://styayur.github.io/calligra/)�
 [字库来源与许可](docs/DATA_SOURCES.md) · [历史 OCR 评测](docs/HISTORICAL_OCR.md) · [迁移和备份](docs/MIGRATIONS.md) · [参与开发](CONTRIBUTING.md)
 
 程序采用 GPL-3.0-or-later，各字库和素材保留独立的授权与署名要求。请用 Release 的 SHA256SUMS.txt 核对安装包。
+
+[指定应用文件的 AGPL 许可选项](APPLICATION-LICENSE.md)
