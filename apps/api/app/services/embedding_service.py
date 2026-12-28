@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -12,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Glyph, GlyphEmbedding
 from app.schemas import EmbeddingIndexResult, GlyphRead, SimilarGlyphItem, SimilarityResponse
 from app.services.glyph_service import glyph_to_schema
+from app.utils.image_meta import MAX_ASSET_BYTES, decode_display_raster
 
 MODEL_NAME = "visual-geometry-256-v1"
 IMAGE_SIZE = 64
@@ -96,7 +96,8 @@ class EmbeddingService:
             path = (self.assets_dir / relative).resolve()
             if self.assets_dir not in path.parents:
                 raise ValueError("Asset path escapes the configured storage root")
-            return path.read_bytes()
+            with path.open('rb') as stream:
+                return stream.read(MAX_ASSET_BYTES + 1)
         if glyph.asset_url.startswith(("http://", "https://")):
             if not self.fetch_remote:
                 raise ValueError("Remote assets are disabled for embedding")
@@ -109,8 +110,8 @@ class EmbeddingService:
         raise ValueError(f"Unsupported asset URL for embedding: {glyph.asset_url}")
 
     def embed_glyph(self, glyph: Glyph) -> np.ndarray:
-        with Image.open(io.BytesIO(self._asset_bytes(glyph))) as image:
-            return VisualGlyphEmbedder.embed_image(ImageOps.exif_transpose(image))
+        image, _ = decode_display_raster(self._asset_bytes(glyph))
+        return VisualGlyphEmbedder.embed_image(image)
 
     def ensure_embedding(self, session: Session, glyph: Glyph) -> GlyphEmbedding:
         existing = session.scalar(

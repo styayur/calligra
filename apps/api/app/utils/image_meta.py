@@ -10,6 +10,7 @@ from xml.etree import ElementTree
 
 from PIL import Image, ImageOps
 
+MAX_ASSET_BYTES = 40 * 1024 * 1024
 RASTER_EXTENSIONS = {
     "JPEG": ".jpg",
     "PNG": ".png",
@@ -99,8 +100,24 @@ def _content_bbox(image: Image.Image) -> list[float]:
     return [float(left), float(top), float(right - left), float(bottom - top)]
 
 
+def decode_display_raster(data: bytes) -> tuple[Image.Image, str]:
+    """Decode the first display frame only. Keep source bytes separate from pixels."""
+    if len(data) > MAX_ASSET_BYTES:
+        raise ValueError("Asset exceeds the 40 MB limit")
+    with Image.open(io.BytesIO(data), formats=tuple(RASTER_EXTENSIONS)) as opened:
+        if max(opened.size) > 16000 or opened.width * opened.height > 32_000_000:
+            raise ValueError("Excessive image dimensions")
+        image_format = opened.format or ""
+        if image_format not in RASTER_EXTENSIONS:
+            raise ValueError("Unsupported raster format")
+        # GHSA-rr9w-vmjp-9cg9. Both consumers use RGBA for display. Convert
+        # signed pixels immediately so they cannot propagate to image arithmetic.
+        display = opened.convert("RGBA") if opened.mode == "I" else opened
+        return ImageOps.exif_transpose(display), RASTER_EXTENSIONS[image_format]
+
+
 def inspect_asset_bytes(data: bytes, filename: str | None = None) -> AssetMetadata:
-    if len(data) > 40 * 1024 * 1024:
+    if len(data) > MAX_ASSET_BYTES:
         raise ValueError("Asset exceeds the 40 MB limit")
     checksum = sha256_bytes(data)
     if data.lstrip().startswith(b"<svg") or (
@@ -109,23 +126,15 @@ def inspect_asset_bytes(data: bytes, filename: str | None = None) -> AssetMetada
         return _inspect_svg(data, checksum)
 
     try:
-        with Image.open(io.BytesIO(data)) as opened:
-            if max(opened.size) > 16000 or opened.width * opened.height > 32_000_000:
-                raise ValueError("Excessive image dimensions")
-            image = ImageOps.exif_transpose(opened)
-            image.load()
-            image_format = (opened.format or "").upper()
-            extension = RASTER_EXTENSIONS.get(image_format)
-            if extension is None:
-                raise ValueError(f"Unsupported raster format: {image_format or 'unknown'}")
-            return AssetMetadata(
-                asset_type="raster",
-                width=image.width,
-                height=image.height,
-                bbox=_content_bbox(image),
-                checksum=checksum,
-                extension=extension,
-            )
+        image, extension = decode_display_raster(data)
+        return AssetMetadata(
+            asset_type="raster",
+            width=image.width,
+            height=image.height,
+            bbox=_content_bbox(image),
+            checksum=checksum,
+            extension=extension,
+        )
     except Exception as exc:
         if isinstance(exc, ValueError):
             raise
@@ -133,10 +142,11 @@ def inspect_asset_bytes(data: bytes, filename: str | None = None) -> AssetMetada
 
 
 def inspect_asset_file(path: Path) -> AssetMetadata:
-    data = path.read_bytes()
+    with path.open("rb") as stream:
+        data = stream.read(MAX_ASSET_BYTES + 1)
     return inspect_asset_bytes(data, filename=path.name)
 
 
 def inspect_asset_stream(stream: BinaryIO, filename: str | None = None) -> AssetMetadata:
-    data = stream.read()
+    data = stream.read(MAX_ASSET_BYTES + 1)
     return inspect_asset_bytes(data, filename=filename)
