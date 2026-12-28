@@ -243,6 +243,8 @@ jobs:
           if-no-files-found: error
 
   android:
+    outputs:
+      payload: ${{ steps.payload.outputs.artifact-id }}
     if: >-
       always() && needs.prepare.result == 'success' && needs.android-build.result == 'success' &&
       (needs.prepare.outputs.signed != 'true' || needs.android-sign.result == 'success')
@@ -251,6 +253,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -272,6 +275,7 @@ jobs:
         if: needs.prepare.outputs.publish == 'true' && !contains(needs.prepare.outputs.version, '-rc.')
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
           # Check the independent tag build too. A re-sign can change the APK hash.
@@ -281,6 +285,20 @@ jobs:
             --event workflow_dispatch --status success --json databaseId --jq '.[0].databaseId')
           [[ "$run" =~ ^[0-9]+$ ]]
           gh run download "$run" --name android-signing-package --dir work/accepted
+          attempt=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .run_attempt)
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          # Stable reuses acceptance bytes. Preserve their original main-branch identity.
+          workflow="$GITHUB_REPOSITORY/.github/workflows/release-all.yml"
+          gh attestation verify work/accepted/candidate.apk --repo "$GITHUB_REPOSITORY" \
+            --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners \
+            --signer-workflow "$workflow" --predicate-type https://slsa.dev/provenance/v1 --format json |
+            jq -e --arg invocation "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run/attempts/$attempt" \
+              --arg digest "$(sha256sum work/accepted/candidate.apk | cut -d' ' -f1)" \
+              --arg file "CalligraphyStudio-Android-$RELEASE_VERSION.apk" \
+              'any(.[].verificationResult.statement; .predicate.runDetails.metadata.invocationId == $invocation and
+                .predicate.buildDefinition.internalParameters.github.event_name == "workflow_dispatch" and
+                any(.subject[]; .name == $file and .digest.sha256 == $digest))'
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run/attempts/$attempt" > work/accepted-origin
           (cd work/accepted && sha256sum --strict --check SHA256SUMS.txt)
           cmp work/accepted/source-commit.txt work/android-candidate/source-commit.txt
           cmp work/accepted/android-build-provenance.json work/android-candidate/android-build-provenance.json
@@ -313,6 +331,7 @@ jobs:
         if: needs.prepare.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
           mkdir -p work/android-baseline
@@ -352,6 +371,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Require portable APK member identities before extraction
+        uses: styayur/portfolio-governance/actions/distribution-inventory@78607e42d125af76dce2f88b5925d9794cb28e0a
+        with:
+          packages: apps/web/android/app/build/outputs/apk/release/app-release.apk
       - name: Test font selection from the packaged Android web assets
         run: |
           python -m pip install playwright pillow pypdf==6.14.0 pypdfium2==5.15.2
@@ -383,14 +406,21 @@ jobs:
           mkdir -p release-artifacts
           cp apps/web/android/app/build/outputs/apk/release/app-release.apk "release-artifacts/CalligraphyStudio-Android-$VERSION.apk"
           cp work/android-candidate/android-build-provenance.json release-artifacts/android-build-provenance.json
-          cp android-signing.json release-artifacts/android-signing.json
+          if [[ -f work/accepted-origin ]]; then
+            jq --arg origin "$(cat work/accepted-origin)" '.accepted_build = $origin' android-signing.json > release-artifacts/android-signing.json
+          else
+            cp android-signing.json release-artifacts/android-signing.json
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: payload
         with:
           name: android-release
           path: release-artifacts/*
           if-no-files-found: error
 
   web:
+    outputs:
+      payload: ${{ steps.payload.outputs.artifact-id }}
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -492,6 +522,7 @@ jobs:
             work/hybrid-pdf-web/*
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: payload
         with:
           name: web-release
           path: |
@@ -499,29 +530,101 @@ jobs:
             web-build-provenance.json
           if-no-files-found: error
 
-  publish:
-    if: always() && needs.prepare.outputs.publish == 'true' && needs.prepare.result == 'success' && needs.api.result == 'success' && needs.windows.result == 'success' && needs.web.result == 'success' && needs.android.result == 'success'
+  candidate:
+    if: >-
+      always() && github.repository_id == '1371635211' && needs.prepare.outputs.signed == 'true' &&
+      needs.prepare.result == 'success' && needs.api.result == 'success' &&
+      needs.windows.result == 'success' && needs.web.result == 'success' && needs.android.result == 'success'
     needs: [prepare, api, windows, android, web]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    environment: release
+    outputs:
+      payload: ${{ steps.seal.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
+          artifact-ids: ${{ needs.web.outputs.payload }},${{ needs.android.outputs.payload }}
           path: release-artifacts
-          pattern: "*-release"
           merge-multiple: true
-      - name: Verify one commit and create final receipts
+      - uses: styayur/portfolio-governance/actions/distribution-inventory@78607e42d125af76dce2f88b5925d9794cb28e0a
+        with:
+          packages: |
+            release-artifacts/*.apk
+            release-artifacts/*.zip
+      - name: Bind platform receipts and renderer components to tested bytes
         env:
           RELEASE_COMMIT: ${{ needs.prepare.outputs.sha }}
         run: |
+          python scripts/validate_package.py --web-zip release-artifacts/*.zip --apk release-artifacts/*.apk
           python scripts/create_release_manifest.py --directory release-artifacts --commit "$RELEASE_COMMIT"
+          python scripts/close_release.py release-artifacts distribution-inventory
+      - uses: styayur/portfolio-governance/actions/build-receipt@78607e42d125af76dce2f88b5925d9794cb28e0a
+        with:
+          directory: release-artifacts
+          inputs: |
+            apps/web/package-lock.json
+            apps/web/android/app/gradle.lockfile
+            apps/api/requirements.txt
+            apps/api/requirements-companion.txt
+            third_party/manifest.json
+            samples/asset-manifest.json
+      - uses: styayur/portfolio-governance/actions/release-trust@78607e42d125af76dce2f88b5925d9794cb28e0a
+        with:
+          phase: candidate
+          workflow: release-all.yml
+          directory: release-artifacts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: seal
+        with:
+          name: sealed-release-${{ github.run_attempt }}
+          path: release-artifacts/
+          if-no-files-found: error
+
+  provenance:
+    needs: candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.payload }}
+          merge-multiple: true
+          path: release-artifacts
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: release-artifacts/*
+          create-storage-record: false
+
+  publish:
+    if: needs.prepare.outputs.publish == 'true' && startsWith(github.ref, 'refs/tags/v')
+    needs: [prepare, candidate, provenance]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      attestations: read
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.payload }}
+          path: release-artifacts
+          merge-multiple: true
+      - uses: styayur/portfolio-governance/actions/release-trust@78607e42d125af76dce2f88b5925d9794cb28e0a
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          phase: preflight
+          workflow: release-all.yml
+          directory: release-artifacts
       - name: Publish complete release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -548,8 +651,8 @@ jobs:
           cmp release-artifacts/SHA256SUMS.txt draft-readback/SHA256SUMS.txt
           cmp release-artifacts/release-manifest.json draft-readback/release-manifest.json
           (cd draft-readback && sha256sum --strict --check SHA256SUMS.txt)
-          python scripts/validate_package.py --web-zip "draft-readback/CalligraphyStudio-Web-$VERSION.zip"
-          python scripts/validate_package.py --apk "draft-readback/CalligraphyStudio-Android-$VERSION.apk"
+          # Compare the entire draft with the already validated immutable candidate.
+          diff -qr release-artifacts draft-readback
           ref_sha=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" |
             awk '$2 ~ /\^\{\}$/ { peeled=$1; next } { object=$1 } END { print peeled ? peeled : object }')
           test "$ref_sha" = "$RELEASE_COMMIT"
@@ -562,17 +665,22 @@ jobs:
             gh release edit "$TAG" --draft=false --latest --notes-file "$notes"
           fi
 
-      - name: Re-download published files and verify checksums
+  readback:
+    needs: [candidate, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.payload }}
+          path: release-artifacts
+          merge-multiple: true
+      - uses: styayur/portfolio-governance/actions/release-trust@78607e42d125af76dce2f88b5925d9794cb28e0a
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          gh release download "$TAG" --dir published-artifacts
-          cmp release-artifacts/SHA256SUMS.txt published-artifacts/SHA256SUMS.txt
-          cmp release-artifacts/release-manifest.json published-artifacts/release-manifest.json
-          cd published-artifacts
-          sha256sum --strict --check SHA256SUMS.txt
-          cd ..
-          python scripts/validate_package.py --web-zip "published-artifacts/CalligraphyStudio-Web-$VERSION.zip"
-          python scripts/validate_package.py --apk "published-artifacts/CalligraphyStudio-Android-$VERSION.apk"
+        with:
+          phase: published
+          workflow: release-all.yml
+          directory: release-artifacts

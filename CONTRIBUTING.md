@@ -47,3 +47,11 @@ The [Verify workflow](.github/workflows/ci.yml) lists the browser regression com
 Keep platform changes separate where possible. Schema, persistence, cache, export ZIP, and release-version changes need compatibility notes. Maintainers perform tagged multi-platform releases.
 
 Security issues must follow [SECURITY.md](SECURITY.md), not the public issue tracker.
+
+## Release checks on main
+
+Use the acceptance channel on main before a stable tag build. It signs the tested files without publishing a release. The stable workflow checks the accepted APK against that workflow run and commit before reusing it. A release made with the new workflow needs a fresh acceptance run on the same commit.
+
+The candidate job matches package metadata to the original build receipts, records archive members and maps renderer modules to their bundled notices. The renderer inventories cover the JavaScript modules reported by the bundler. Native components, fonts and other assets retain their separate checks. The inventories declare incomplete coverage. The final SHA256SUMS.txt covers every other file, including the manifest and inventories. A dedicated job attests all files, including the checksum list.
+
+The tag job verifies the signed subjects and compares the entire draft with the candidate. A read-only job checks public downloads after publication. Review any later changes to release assets separately. These workflow checks cannot prevent independent uploads by people with release permissions.
