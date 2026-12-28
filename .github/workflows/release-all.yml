@@ -278,6 +278,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
+          set -euo pipefail
           # Check the independent tag build too. A re-sign can change the APK hash.
           (cd work/android-candidate && sha256sum --strict --check SHA256SUMS.txt)
           python scripts/validate_android_release.py --apk work/android-candidate/candidate.apk
@@ -289,12 +290,14 @@ jobs:
           [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
           # Stable reuses acceptance bytes. Preserve their original main-branch identity.
           workflow="$GITHUB_REPOSITORY/.github/workflows/release-all.yml"
-          gh attestation verify work/accepted/candidate.apk --repo "$GITHUB_REPOSITORY" \
+          accepted="CalligraphyStudio-Android-$RELEASE_VERSION.apk"
+          cp work/accepted/candidate.apk "work/$accepted"
+          gh attestation verify "work/$accepted" --repo "$GITHUB_REPOSITORY" \
             --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners \
             --signer-workflow "$workflow" --predicate-type https://slsa.dev/provenance/v1 --format json |
             jq -e --arg invocation "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run/attempts/$attempt" \
               --arg digest "$(sha256sum work/accepted/candidate.apk | cut -d' ' -f1)" \
-              --arg file "CalligraphyStudio-Android-$RELEASE_VERSION.apk" \
+              --arg file "$accepted" \
               'any(.[].verificationResult.statement; .predicate.runDetails.metadata.invocationId == $invocation and
                 .predicate.buildDefinition.internalParameters.github.event_name == "workflow_dispatch" and
                 any(.subject[]; .name == $file and .digest.sha256 == $digest))'
@@ -331,7 +334,6 @@ jobs:
         if: needs.prepare.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           CALLIGRAPHY_ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
           mkdir -p work/android-baseline
