@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -12,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Glyph, GlyphEmbedding
 from app.schemas import EmbeddingIndexResult, GlyphRead, SimilarGlyphItem, SimilarityResponse
 from app.services.glyph_service import glyph_to_schema
+from app.utils.image_meta import oriented_raster
 
 MODEL_NAME = "visual-geometry-256-v1"
 IMAGE_SIZE = 64
@@ -109,8 +109,9 @@ class EmbeddingService:
         raise ValueError(f"Unsupported asset URL for embedding: {glyph.asset_url}")
 
     def embed_glyph(self, glyph: Glyph) -> np.ndarray:
-        with Image.open(io.BytesIO(self._asset_bytes(glyph))) as image:
-            return VisualGlyphEmbedder.embed_image(ImageOps.exif_transpose(image))
+        image, _ = oriented_raster(self._asset_bytes(glyph))
+        with image:
+            return VisualGlyphEmbedder.embed_image(image)
 
     def ensure_embedding(self, session: Session, glyph: Glyph) -> GlyphEmbedding:
         existing = session.scalar(

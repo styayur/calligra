@@ -99,6 +99,18 @@ def _content_bbox(image: Image.Image) -> list[float]:
     return [float(left), float(top), float(right - left), float(bottom - top)]
 
 
+def oriented_raster(data: bytes) -> tuple[Image.Image, str]:
+    """Bound decoding to the advertised formats and keep signed samples out of processing."""
+    with Image.open(io.BytesIO(data), formats=tuple(RASTER_EXTENSIONS)) as opened:
+        if max(opened.size) > 16000 or opened.width * opened.height > 32_000_000:
+            raise ValueError("Excessive image dimensions")
+        image = ImageOps.exif_transpose(opened)
+        # Both consumers already convert to RGBA. Do it at the boundary for signed TIFFs.
+        if image.mode == "I":
+            image = image.convert("RGBA")
+        return image, RASTER_EXTENSIONS[opened.format]
+
+
 def inspect_asset_bytes(data: bytes, filename: str | None = None) -> AssetMetadata:
     if len(data) > 40 * 1024 * 1024:
         raise ValueError("Asset exceeds the 40 MB limit")
@@ -109,15 +121,8 @@ def inspect_asset_bytes(data: bytes, filename: str | None = None) -> AssetMetada
         return _inspect_svg(data, checksum)
 
     try:
-        with Image.open(io.BytesIO(data)) as opened:
-            if max(opened.size) > 16000 or opened.width * opened.height > 32_000_000:
-                raise ValueError("Excessive image dimensions")
-            image = ImageOps.exif_transpose(opened)
-            image.load()
-            image_format = (opened.format or "").upper()
-            extension = RASTER_EXTENSIONS.get(image_format)
-            if extension is None:
-                raise ValueError(f"Unsupported raster format: {image_format or 'unknown'}")
+        image, extension = oriented_raster(data)
+        with image:
             return AssetMetadata(
                 asset_type="raster",
                 width=image.width,

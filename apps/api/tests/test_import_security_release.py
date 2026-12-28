@@ -9,9 +9,36 @@ from app.providers.base import DatasetProvider,RawGlyphRecord
 from app.providers.codh import CODHKuzushijiProvider,validate_archive,safe_local
 from app.services.asset_store import AssetStore
 from app.services.glyph_importer import GlyphImporter
-from app.utils.image_meta import inspect_asset_bytes
+from app.utils.image_meta import inspect_asset_bytes, oriented_raster
 
 ROOT=Path(__file__).resolve().parents[3]
+
+
+def test_signed_tiff_uses_display_pixels(tmp_path, monkeypatch):
+    from PIL import ImageMath
+    from app.services.embedding_service import EmbeddingService, VisualGlyphEmbedder
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Raster inspection and embedding must not evaluate ImageMath expressions")
+
+    monkeypatch.setattr(ImageMath, "lambda_eval", forbidden)
+    monkeypatch.setattr(ImageMath, "unsafe_eval", forbidden)
+    sample = Image.new("I", (12, 12), 255)
+    sample.putpixel((5, 5), -7)
+    stream = io.BytesIO()
+    sample.save(stream, format="TIFF")
+    data = stream.getvalue()
+    assert inspect_asset_bytes(data).bbox == [5.0, 5.0, 1.0, 1.0]
+    image, extension = oriented_raster(data)
+    with image:
+        assert extension == ".tiff"
+        assert image.mode == "RGBA"
+        assert image.tobytes() == sample.convert("RGBA").tobytes()
+    (tmp_path / "sample.tiff").write_bytes(data)
+    glyph = Glyph(asset_url="/assets/sample.tiff")
+    actual = EmbeddingService(tmp_path).embed_glyph(glyph)
+    assert (actual == VisualGlyphEmbedder.embed_image(sample.convert("RGBA"))).all()
+
 
 @pytest.mark.parametrize('path',['../','../../escape.png','/absolute.png','C:/absolute.png','D:relative.png','//server/share/a.png','a/../../escape.png','..\\escape.png'])
 def test_hostile_archive_paths(path,tmp_path):

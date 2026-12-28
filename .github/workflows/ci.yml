@@ -38,10 +38,6 @@ jobs:
       - name: API tests
         working-directory: apps/api
         run: python -m pytest -q
-      - name: Runtime dependency security
-        run: |
-          python -m pip install -r scripts/requirements-security.txt
-          python -m pip_audit -r apps/api/requirements.txt
       - name: Licence and provenance validation
         run: |
           python scripts/validate_assets.py
@@ -49,6 +45,10 @@ jobs:
           python scripts/build_unicode_layout_data.py --check
           python scripts/validate_third_party.py
           python scripts/validate_version.py
+      - name: Runtime dependency security
+        run: |
+          python -m pip install -r scripts/requirements-security.txt
+          python -m pip_audit --strict -r apps/api/requirements.txt -r apps/api/requirements-companion.txt
 
   web:
     runs-on: ubuntu-latest

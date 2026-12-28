@@ -1,0 +1,80 @@
+{
+  "jp-coverage-serif": {
+    "license": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/7889f11bf31170b5d092a083b357c8c8130f89e0/LICENSE.txt",
+    "license_text_sha256": "f706a5ea9c7e71a77ede7f1cf956f567cc9cb9952b847333d5336ebcdb44d976",
+    "source": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/7889f11bf31170b5d092a083b357c8c8130f89e0/OTF/Japanese/SourceHanSerif-Regular.otf",
+    "source_sha256": "066dfd35dbcb96f953ebd72eb182169c3cec6b7c0f18be22f1b6e3936ac6ac20"
+  },
+  "klee-one": {
+    "license": "https://raw.githubusercontent.com/fontworks-fonts/Klee/8b0532731b63ad8a445ca341d8d7d941079b83ab/OFL.txt",
+    "license_text_sha256": "6db9c2ddbdda0f326eb977ba03ae048e8ecc85eee8cd6d494f1669aa3058cd5a",
+    "source": "https://raw.githubusercontent.com/fontworks-fonts/Klee/8b0532731b63ad8a445ca341d8d7d941079b83ab/fonts/ttf/KleeOne-Regular.ttf",
+    "source_sha256": "74cb0a6523cc22b221ceaa7b78b56cea66512ec14b4145fd0102ffe27c30d084"
+  },
+  "kr-coverage-serif": {
+    "license": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/7889f11bf31170b5d092a083b357c8c8130f89e0/LICENSE.txt",
+    "license_text_sha256": "f706a5ea9c7e71a77ede7f1cf956f567cc9cb9952b847333d5336ebcdb44d976",
+    "source": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/7889f11bf31170b5d092a083b357c8c8130f89e0/SubsetOTF/KR/SourceHanSerifKR-Regular.otf",
+    "source_sha256": "b2b310255186ce92de2909f96522b9183a9f6c323dbe5663f205f02d6ece08b7"
+  },
+  "liu-jian-mao-cao": {
+    "license": "https://raw.githubusercontent.com/googlefonts/liujianmaocao/e589ccd1fe37fa9d2076a52096a3e3992489ad2c/OFL.txt",
+    "license_text_sha256": "7185b0b9633da788659f2ce909710cd6b4fc35f5b65a7058f513c105eef9d63c",
+    "source": "https://raw.githubusercontent.com/googlefonts/liujianmaocao/e589ccd1fe37fa9d2076a52096a3e3992489ad2c/fonts/ttf/LiuJianMaoCao-Regular.ttf",
+    "source_sha256": "cab396b91a5b7c0b4005a35891180d06e6751f5ac261fe680aec65c1ae209033"
+  },
+  "ma-shan-zheng": {
+    "license": "https://raw.githubusercontent.com/googlefonts/mashanzheng/72c50ec001cea63d223d35562eeb2ba42f0fe67a/OFL.txt",
+    "license_text_sha256": "d2360de9470c45e419a859567c972344ac57363819ee479f2e05fe3a007065c1",
+    "source": "https://raw.githubusercontent.com/googlefonts/mashanzheng/72c50ec001cea63d223d35562eeb2ba42f0fe67a/fonts/ttf/MaShanZheng-Regular.ttf",
+    "source_sha256": "6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb"
+  },
+  "nanum-brush": {
+    "license": "https://raw.githubusercontent.com/google/fonts/16680f8688ffcd467d2eb2146a9ce0343404581d/ofl/nanumbrushscript/OFL.txt",
+    "license_text_sha256": "246bb1ff27f268f54a48ebd2457ad1e9bb5ff444bf193332ac8ab73c11f12336",
+    "source": "https://raw.githubusercontent.com/google/fonts/16680f8688ffcd467d2eb2146a9ce0343404581d/ofl/nanumbrushscript/NanumBrushScript-Regular.ttf",
+    "source_sha256": "27ceaf578c96f594cdf07fe0181b251790acbb746a164e45c1f6473f89911a31"
+  },
+  "nanum-pen": {
+    "license": "https://raw.githubusercontent.com/google/fonts/16680f8688ffcd467d2eb2146a9ce0343404581d/ofl/nanumpenscript/OFL.txt",
+    "license_text_sha256": "246bb1ff27f268f54a48ebd2457ad1e9bb5ff444bf193332ac8ab73c11f12336",
+    "source": "https://raw.githubusercontent.com/google/fonts/16680f8688ffcd467d2eb2146a9ce0343404581d/ofl/nanumpenscript/NanumPenScript-Regular.ttf",
+    "source_sha256": "6f0d1ab29c7894010dc88831fb7a0a51edb79136e450344183de5b1a8b52bd43"
+  },
+  "yuji-akari": {
+    "license": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/OFL.txt",
+    "license_text_sha256": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+    "source": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/fonts/ttf/YujiHentaiganaAkari-Regular.ttf",
+    "source_sha256": "6fa6bfaff8851fd20f32a807dfb9a7dc15f54780af564ddc8f32e074004bde27"
+  },
+  "yuji-akebono": {
+    "license": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/OFL.txt",
+    "license_text_sha256": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+    "source": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/fonts/ttf/YujiHentaiganaAkebono-Regular.ttf",
+    "source_sha256": "8e387eeb5c24cd2945d8804caab8f97985b694cec8d2b228da63cceb16c7a8f3"
+  },
+  "yuji-boku": {
+    "license": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/OFL.txt",
+    "license_text_sha256": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+    "source": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/fonts/ttf/YujiBoku-Regular.ttf",
+    "source_sha256": "94fda16384f3bdac24376a000c57e99abfa314961bd89ef27badfb7410322003"
+  },
+  "yuji-mai": {
+    "license": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/OFL.txt",
+    "license_text_sha256": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+    "source": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/fonts/ttf/YujiMai-Regular.ttf",
+    "source_sha256": "05d83b65204a5de6fc34c222057fc082f8c6e2e44c05a0d28f4189b3e54c54c2"
+  },
+  "yuji-syuku": {
+    "license": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/OFL.txt",
+    "license_text_sha256": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+    "source": "https://raw.githubusercontent.com/Kinutafontfactory/Yuji/efec977b14b57c19eb85d468edcfbbad13139e67/fonts/ttf/YujiSyuku-Regular.ttf",
+    "source_sha256": "82728ebafc8c97391e2dab633414a806f344b8e4e2227d307179f07b548fca61"
+  },
+  "zhi-mang-xing": {
+    "license": "https://raw.githubusercontent.com/m4rc1e/zhimangxing/15cb1b0d4c78da973e8459a8e2f23a9aef00d8a6/OFL.txt",
+    "license_text_sha256": "600b49c5db870a99dfff97395b436cc1a6a06bb58fb5fbcb5944271f1e8adb15",
+    "source": "https://raw.githubusercontent.com/m4rc1e/zhimangxing/15cb1b0d4c78da973e8459a8e2f23a9aef00d8a6/fonts/ZhiMangXing-Regular.ttf",
+    "source_sha256": "644e0cae9b40f0b10ab729a01bd32032e3973bac22be3dccae01bf6ae7fde969"
+  }
+}

@@ -112,9 +112,11 @@ class CODHKuzushijiProvider(JapaneseHistoricalProvider):
         self.cancelled, self.characters, self.limit = cancelled, characters, limit
 
     def _record(self, item: dict, data: bytes, source_checksum: str):
-        with Image.open(io.BytesIO(data)) as image:
-            if image.format not in {'JPEG','PNG'}:
-                raise ValueError('CODH display assets must be JPEG or PNG')
+        try:
+            with Image.open(io.BytesIO(data), formats=("JPEG", "PNG")):
+                pass
+        except OSError as exc:
+            raise ValueError("CODH display assets must be JPEG or PNG") from exc
         identity = CharacterIdentity.model_validate(item.get("identity") or {"text": item["character"]})
         culture = ScriptMetadata.model_validate(item.get("culture") or {})
         metadata = inspect_asset_bytes(data, item["file"])
