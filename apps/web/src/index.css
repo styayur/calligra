@@ -28,8 +28,7 @@ textarea,
 select {
   font: inherit;
 }
-button,
-summary {
+button {
   cursor: pointer;
 }
 button:disabled {
@@ -87,10 +86,12 @@ input[type='checkbox'] {
 .project-heading {
   display: flex;
   flex-direction: column;
+  width: 190px;
+  min-width: 0;
   gap: 3px;
 }
 .project-heading input {
-  width: 190px;
+  width: 100%;
   height: 24px;
   border: 0;
   background: transparent;
@@ -120,16 +121,13 @@ input[type='checkbox'] {
 .export-wrapper {
   position: relative;
 }
+.project-menu {
+  flex-shrink: 0;
+}
 .project-menu summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
   gap: 7px;
   font-size: 12px;
   padding: 8px;
-}
-.project-menu summary::-webkit-details-marker {
-  display: none;
 }
 .menu-popover,
 .export-popover {
@@ -754,10 +752,8 @@ input[type='checkbox'] {
   }
   .project-heading {
     flex: 1;
-    min-width: 0;
   }
   .project-heading input {
-    width: 100%;
     font-size: 13px;
   }
   .project-heading span {
@@ -765,7 +761,6 @@ input[type='checkbox'] {
   }
   .header-spacer,
   .save-project-button,
-  .project-menu summary span,
   .history-actions {
     display: none;
   }
@@ -881,6 +876,11 @@ input[type='checkbox'] {
 }
 .work-harmony button {
   color: #365542;
+}
+.work-harmony > button {
+  width: 100%;
+}
+.work-harmony p button {
   margin-right: 8px;
 }
 .work-harmony .field-hint {
@@ -1219,6 +1219,9 @@ input[type='checkbox'] {
 }
 .menu-popover a:hover { background: #f0f3ef; }
 .glyph-card img { object-fit: contain; }
+@media (max-width: 960px), (max-width: 1100px) and (max-height: 540px) {
+  .brand-name, .project-menu summary span { display: none; }
+}
 @media (max-width: 760px), (max-width: 1100px) and (max-height: 540px) {
   .menu-popover, .export-popover {
     position: fixed;
@@ -1226,7 +1229,6 @@ input[type='checkbox'] {
     right: 8px;
     max-width: calc(100vw - 16px);
   }
-  .brand-name { display: none; }
   .studio-header { height: auto; min-height: 56px; }
 }
 

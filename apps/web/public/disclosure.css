@@ -1,0 +1,38 @@
+/* Shared by the editor and the standalone licence page. */
+details > summary,
+.work-harmony > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::after,
+.work-harmony > button::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  background: currentColor;
+  forced-color-adjust: preserve-parent-color;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask: var(--chevron);
+  mask: var(--chevron);
+}
+details[open] > summary::after,
+.work-harmony > button[aria-expanded='true']::after {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  details > summary::after,
+  .work-harmony > button::after {
+    transition: transform 150ms ease;
+  }
+}

@@ -27,6 +27,28 @@ with sync_playwright() as p:
     page.goto(args.url)
     page.wait_for_load_state('networkidle')
     expect(page.get_by_label('集字内容')).to_be_visible()
+
+    # Keep the native disclosure operable from the keyboard and the full row.
+    spacing = page.locator('.composer summary').filter(has_text='间距与留白')
+    def chevron(prop):
+        return spacing.evaluate("(el, prop) => getComputedStyle(el, '::after')[prop]", prop)
+
+    expect(spacing).to_have_css('list-style-type', 'none')
+    page.emulate_media(reduced_motion='no-preference')
+    assert chevron('width') == chevron('height') == '16px'
+    assert chevron('transitionDuration') == '0.15s'
+    page.emulate_media(reduced_motion='reduce')
+    assert chevron('transitionDuration') == '0s'
+    page.get_by_label('字格大小', exact=True).press('Tab')
+    expect(spacing).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(page.get_by_label('页边距', exact=True)).to_be_visible()
+    assert chevron('transform') == 'matrix(0, 1, -1, 0, 0, 0)'
+    page.keyboard.press('Space')
+    expect(page.get_by_label('页边距', exact=True)).to_be_hidden()
+    assert chevron('transform') == 'none'
+    page.emulate_media(reduced_motion='no-preference')
+
     page.get_by_label('集字内容').fill('尚未生成的文字')
     page.reload()
     page.wait_for_load_state('networkidle')
@@ -173,6 +195,9 @@ with sync_playwright() as p:
     page.set_viewport_size({'width': 390, 'height': 844})
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     expect(page.get_by_label('集字内容')).to_be_visible()
+    spacing.click(position={'x': spacing.bounding_box()['width'] - 8, 'y': 12})
+    expect(page.get_by_label('页边距', exact=True)).to_be_visible()
+    spacing.click()
     page.screenshot(path=str(output / 'studio-mobile-editor.png'))
     page.get_by_role('button', name='作品预览').click()
     expect(page.locator('.paper-frame')).to_be_visible()
