@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import unicodedata
 from collections.abc import Iterator
@@ -9,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw, ImageFont
 
 from app.providers.base import DatasetProvider, RawGlyphRecord
 from app.domain import codepoints, is_variation_selector, unicode_script, RightsRecord
@@ -17,7 +15,6 @@ from app.services.font_shaper import FontShaper
 from app.orthography import japanese_variant
 
 GLYPH_SIZE = 768
-FONT_SIZE = 640
 
 
 class FontManifestProvider(DatasetProvider):
@@ -57,21 +54,6 @@ class FontManifestProvider(DatasetProvider):
             for chunk in iter(lambda: handle.read(1024 * 1024), b""):
                 digest.update(chunk)
         return digest.hexdigest()
-
-    @staticmethod
-    def _png_for_character(font: ImageFont.FreeTypeFont, character: str) -> bytes:
-        image = Image.new("RGBA", (GLYPH_SIZE, GLYPH_SIZE), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(image)
-        draw.text(
-            (GLYPH_SIZE / 2, GLYPH_SIZE / 2),
-            character,
-            font=font,
-            fill=(23, 20, 17, 255),
-            anchor="mm",
-        )
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG", optimize=True)
-        return buffer.getvalue()
 
     def iter_records(self) -> Iterator[RawGlyphRecord]:
         manifest = self._manifest()
@@ -113,18 +95,16 @@ class FontManifestProvider(DatasetProvider):
                 raise ValueError("Unsupported or excessive font file")
             with TTFont(font_path, lazy=True) as font_file:
                 cmap = font_file.getBestCmap() or {}
-            render_font = ImageFont.truetype(str(font_path), FONT_SIZE)
-            shaper = FontShaper(font_path) if entry.get("language") in {"ja", "ko"} else None
+            shaper = FontShaper(font_path)
             for character in sorted(requested):
-                if any(ord(c) not in cmap and not (shaper and is_variation_selector(ord(c)))
+                if any(ord(c) not in cmap and not is_variation_selector(ord(c))
                        for c in unicodedata.normalize('NFC', character)):
                     continue
                 script = unicode_script(character)
-                shaped = shaper.render(character, locale=entry.get("locale"), script=script, vertical=self.vertical) if shaper else None
-                if shaper and shaped is None:
+                shaped = shaper.render(character, locale=entry.get("locale"), script=script, vertical=self.vertical)
+                if shaped is None:
                     continue
-                png = shaped[0] if shaped else self._png_for_character(render_font, character)
-                shaping = shaped[1] if shaped else {"engine": "pillow-legacy", "source_sequence": character, "locale_aware": False}
+                png, shaping = shaped
                 variant_type = entry.get("variant_type", "regional")
                 canonical = None
                 if entry.get("language") == "ja":

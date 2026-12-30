@@ -5,13 +5,12 @@ import argparse
 from base64 import b64decode
 from collections import Counter
 from hashlib import sha256
-from io import BytesIO
 import json
 from pathlib import Path
 import re
 from zipfile import ZipFile
 
-from PIL import Image
+from visual_raster import raster
 
 
 def check(condition, message):
@@ -49,8 +48,7 @@ def verify(path: Path):
             data = bundle.read(name)
             check(sha256(data).hexdigest() == value, f"Digest mismatch {name}")
             if re.fullmatch(r"pages/\d{9}-\d{3}\.jpg", name):
-                with Image.open(BytesIO(data), formats=["JPEG"]) as scan:
-                    pages[name] = scan.size
+                pages[name] = raster.decode(data, ("JPEG",)).shape[1::-1]
             else:
                 check(not re.search(rb"(?:[a-zA-Z]:\\\\|file:///|/Users/|/home/|github_pat_)", data),
                       f"Unexpected local path or credential marker in {name}")

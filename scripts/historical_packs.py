@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import io
 import json
 import re
 import sys
@@ -13,13 +12,13 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import regex
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps/api"))
 from app.domain import CharacterIdentity, GlyphVariant, ScriptMetadata, require_rights
 from app.providers.base import RawGlyphRecord
 from app.providers.pack_v1 import PackV1
+from app.utils import raster
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_GLYPHS = 256
@@ -52,11 +51,7 @@ def make_glyph(record: RawGlyphRecord, *, png: bytes, changes: str) -> dict:
         raise ValueError("Missing occurrence identifier, page or source bounding box")
     if not 0 < len(png) <= 16 * 1024 * 1024:
         raise ValueError("Invalid crop size")
-    with Image.open(io.BytesIO(png), formats=["PNG"]) as image:
-        width, height = image.size
-        if (max(image.size) > 8192 or width * height > 16_000_000 or image.is_animated):
-            raise ValueError("Invalid crop dimensions or animation")
-        image.load()
+    height, width, _ = raster.decode(png, ("PNG",), limit=8192, pixels=16_000_000, still=True).shape
     checksum = hashlib.sha256(png).hexdigest()
     source = {
         **ScriptMetadata.model_validate(record.culture).model_dump(exclude_none=True),

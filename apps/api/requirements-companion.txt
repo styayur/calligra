@@ -3,7 +3,9 @@ starlette==1.10.0
 uvicorn==0.57.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
-Pillow==13.0.0
+pyvips==3.2.0
+pyvips-binary==8.18.8
+numpy==2.4.6
 fonttools==4.69.1
 brotli==1.2.1
 regex==2026.12.10

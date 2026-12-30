@@ -1,20 +1,18 @@
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
 import lmdb
 import pytest
-from PIL import Image
+import numpy as np
+from app.utils import raster
 
 from app.providers.mccd import MCCDLmdbProvider
 from app.utils.image_meta import inspect_asset_bytes
 
 
 def _png_bytes() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (64, 80), "white").save(buffer, format="PNG")
-    return buffer.getvalue()
+    return raster.png(np.full((80, 64, 3), 255, np.uint8))
 
 
 def test_svg_metadata() -> None:

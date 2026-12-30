@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from PIL import Image
+from visual_raster import raster
 from playwright.sync_api import expect, sync_playwright
 
 from evaluate_historical_ocr import FIXTURES, ROOT, encode, evaluate, page_samples
@@ -110,10 +110,10 @@ def assess(browser, args, key, seen):
                             "matched": len(paired), "missed": len(truth) - len(paired),
                             "first_50_matched": len(matches(truth, boxes[:50])), "on_matched": {}}
         print(key, len(boxes), "proposals,", len(paired), "matched,", len(truth) - len(paired), "missed", flush=True)
-        with Image.open(path) as image:
-            for i, (j, _) in sorted(paired.items()):
-                x, y, w, h = boxes[j]
-                proposed.append((samples[i][0], samples[i][1], encode(image.crop((x, y, x+w, y+h)))))
+        image = raster.decode(path.read_bytes())
+        for i, (j, _) in sorted(paired.items()):
+            x, y, w, h = boxes[j]
+            proposed.append((samples[i][0], samples[i][1], encode(image[y:y+h, x:x+w])))
     for profile in args.profiles:
         for kind, group in [("reference", samples), ("matched", proposed)]:
             if not group:

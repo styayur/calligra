@@ -5,7 +5,6 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from http.client import IncompleteRead
-from io import BytesIO
 import json
 from pathlib import Path
 from time import sleep
@@ -13,8 +12,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-import numpy as np
-from PIL import Image
+from visual_raster import raster
 from pypdf import PdfReader
 
 from region12_segment import Consensus, LIGHT_PAPER, ROOT, korean_boxes
@@ -103,10 +101,8 @@ def page_image(reader, number):
     if len(images) != 1:
         raise ValueError(f"Unexpected PDF composition on page {number}")
     raw = images[0].data
-    with Image.open(BytesIO(raw), formats=["JPEG"]) as source:
-        if max(source.size) > 8192 or source.width * source.height > 16_000_000:
-            raise ValueError("Oversize locator")
-        return raw, np.asarray(source.convert("L"))
+    source = raster.decode(raw, ("JPEG",), limit=8192, pixels=16_000_000)
+    return raw, raster.gray(source)
 
 
 def extract(key, args):

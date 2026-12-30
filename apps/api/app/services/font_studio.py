@@ -16,7 +16,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from PIL import Image
+import numpy as np
+from app.utils import raster
 import regex
 
 from app.domain import require_rights, variation_pairs
@@ -41,7 +42,7 @@ def supported_variation(text: str) -> tuple[int, int] | None:
     return None
 
 
-def read_mask(glyph: GlyphRead, assets: Path | None) -> Image.Image:
+def read_mask(glyph: GlyphRead, assets: Path | None) -> np.ndarray:
     url = glyph.asset.url
     if url.startswith("data:image/png;base64,"):
         data = base64.b64decode(url.split(",", 1)[1], validate=True)
@@ -55,29 +56,29 @@ def read_mask(glyph: GlyphRead, assets: Path | None) -> Image.Image:
         raise ValueError("Font compilation accepts local PNG assets")
     if len(data) > 8 * 1024 * 1024 or sha256(data).hexdigest() != glyph.asset.checksum:
         raise ValueError("Glyph asset SHA-256 mismatch or excessive bytes")
-    with Image.open(BytesIO(data), formats=["PNG"]) as image:
-        if image.size != (glyph.asset.width, glyph.asset.height) or image.width * image.height > 5_000_000:
-            raise ValueError("Invalid or excessive glyph dimensions")
-        alpha = image.convert("RGBA").getchannel("A")
-        if alpha.getextrema() == (255, 255):
-            grey = image.convert("L")
-            corners = [grey.getpixel(point) for point in ((0, 0), (0, grey.height - 1),
-                       (grey.width - 1, 0), (grey.width - 1, grey.height - 1))]
-            if sorted(corners)[2] >= 128:
-                grey = grey.point(lambda v: 255 - v)
-            alpha = grey
-        alpha.thumbnail((192, 192), Image.Resampling.LANCZOS)
-        mask = alpha.point(lambda value: 255 if value >= 112 else 0)
-        bounds = mask.getbbox()
-        if not bounds:
-            raise ValueError(f"Empty ink mask for {glyph.character}")
-        return mask.crop(bounds)
+    image = raster.decode(data, ("PNG",), pixels=5_000_000,
+                          expected=(glyph.asset.width, glyph.asset.height))
+    alpha = image[..., 3]
+    if alpha.min() == 255:
+        alpha = raster.gray(image)
+        if sorted(alpha[[0, 0, -1, -1], [0, -1, 0, -1]])[2] >= 128:
+            alpha = 255 - alpha
+    height, width = alpha.shape
+    if max(height, width) > 192:
+        ratio = 192 / max(height, width)
+        alpha = raster.resize(alpha, max(1, round(width * ratio)), max(1, round(height * ratio)))
+    mask = alpha >= 112
+    bounds = raster.bounds(mask)
+    if not bounds:
+        raise ValueError(f"Empty ink mask for {glyph.character}")
+    left, top, right, bottom = bounds
+    return mask[top:bottom, left:right]
 
 
-def contours(mask: Image.Image) -> list[list[Point]]:
+def contours(mask: np.ndarray) -> list[list[Point]]:
     """Trace unit pixel edges and retain corners only, including inner contours."""
-    width, height = mask.size
-    pixels = mask.load()
+    height, width = mask.shape
+    pixels = mask.T
     edges: dict[Point, set[Point]] = defaultdict(set)
     for y in range(height):
         for x in range(width):
@@ -115,8 +116,8 @@ def contours(mask: Image.Image) -> list[list[Point]]:
     return loops
 
 
-def emit_outline(pen, mask: Image.Image):
-    width, height = mask.size
+def emit_outline(pen, mask: np.ndarray):
+    height, width = mask.shape
     scale = 860 / max(width, height)
     left = (1000 - width * scale) * .5
     top = 790 - (860 - height * scale) * .5
@@ -163,7 +164,7 @@ def compile_font(glyphs: list[GlyphRead], target: str, family: str, formats: set
         "covered": list(selected),
         "missing": [character for character in requested if character not in selected],
         "blocked": blocked,
-        "low_resolution": [c for c, mask in masks.items() if max(mask.size) < 40],
+        "low_resolution": [c for c, mask in masks.items() if max(mask.shape) < 40],
         "glyphs": [
             {"id": glyph.id, "character": c, "source": glyph.source.model_dump(),
              "asset_sha256": glyph.asset.checksum, "processing": glyph.metadata}
@@ -224,7 +225,7 @@ def compile_font(glyphs: list[GlyphRead], target: str, family: str, formats: set
         metrics = {name: (1000, 0) for name in order}
         metrics["space"] = (500, 0)
         for name, image in image_by_name.items():
-            metrics[name] = (1000, round((1000 - image.width * 860 / max(image.size)) * .5))
+            metrics[name] = (1000, round((1000 - image.shape[1] * 860 / max(image.shape)) * .5))
         builder.setupHorizontalMetrics(metrics)
         builder.setupHorizontalHeader(ascent=880, descent=-120)
         builder.setupNameTable(names)

@@ -1,23 +1,21 @@
 """Exercise local scan review, batch import, provenance and composition."""
 import argparse
 from hashlib import sha256
-from io import BytesIO
 import json
 
-from PIL import Image, ImageDraw
+from visual_raster import raster
+import numpy as np
 from playwright.sync_api import expect, sync_playwright
 
 
 def fixture():
-    image = Image.new("RGB", (160, 240), "#e9dec4")
-    pen = ImageDraw.Draw(image)
+    paper, ink = (233, 222, 196), (33, 31, 27)
+    image = np.full((240, 160, 3), paper, np.uint8)
     for x, y in ((104, 20), (104, 115)):
-        pen.rectangle((x, y, x + 24, y + 26), fill="#211f1b")
-        pen.rectangle((x + 5, y + 4, x + 18, y + 22), fill="#e9dec4")
-    pen.point((12, 12), "#211f1b")
-    output = BytesIO()
-    image.save(output, format="PNG")
-    return output.getvalue()
+        image[y:y+27, x:x+25] = ink
+        image[y+4:y+23, x+5:x+19] = paper
+    image[12, 12] = ink
+    return raster.png(image)
 
 
 def main():
@@ -68,9 +66,9 @@ def main():
         assert [item["metadata"]["source_bbox"]["y"] for item in glyphs] == [20, 115]
         import base64
         url = glyphs[0]["asset"]["url"]
-        with Image.open(BytesIO(base64.b64decode(url.split(",")[1]))) as cropped:
-            assert cropped.mode == "RGBA" and cropped.getpixel((0, 0))[3] == 0
-            assert cropped.getbbox() == (8, 8, 33, 35)
+        cropped = raster.decode(base64.b64decode(url.split(",")[1]))
+        assert cropped.shape[2] == 4 and cropped[0, 0, 3] == 0
+        assert raster.bounds(cropped[..., 3]) == (8, 8, 33, 35)
         page.get_by_role("button", name="素材", exact=True).click()
         page.get_by_text("可选字库", exact=True).click()
         page.get_by_label("已核实分包来源与许可").check()
