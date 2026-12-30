@@ -183,6 +183,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Require portable APK member identities before extraction
+        uses: styayur/pfgav/actions/distribution-inventory@78607e42d125af76dce2f88b5925d9794cb28e0a
+        with:
+          packages: apps/web/android/app/build/outputs/apk/release/app-release.apk
       - name: Test font selection from the packaged Android web assets
         run: |
           python -m pip install playwright -r apps/api/requirements-companion.txt pypdf==6.14.0 pypdfium2==5.15.2
