@@ -2,12 +2,12 @@
 import argparse
 from base64 import b64decode
 from hashlib import sha256
-from io import BytesIO
 import json
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-from PIL import Image, ImageChops
+from visual_raster import raster
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1] / "tests/fixtures/historical-page"
 
@@ -27,10 +27,9 @@ def exercise(browser, url, manifest, regional=False):
     if width * height > 16_000_000:
         # Use the same overview as the pack builder, within browser decoding limits.
         width, height = width // 2, height // 2
-        overview = BytesIO()
-        with Image.open(scan) as original:
-            original.convert("RGB").resize((width, height), Image.Resampling.LANCZOS).save(overview, "PNG")
-        scan = {"name": "overview.png", "mimeType": "image/png", "buffer": overview.getvalue()}
+        original = raster.decode(scan.read_bytes())[..., :3]
+        overview = raster.png(raster.resize(original, width, height))
+        scan = {"name": "overview.png", "mimeType": "image/png", "buffer": overview}
     sx, sy = (size / original for size, original in zip((width, height), source["source_dimensions"], strict=True))
     labels = [(item["text"], [round(value * scale) for value, scale in zip(item["source_bbox"], (sx, sy, sx, sy), strict=True)])
               for item in source["labels"]]
@@ -108,15 +107,15 @@ def exercise(browser, url, manifest, regional=False):
             request.onsuccess = () => resolve(request.result);
         };
     })""")
-    with Image.open(scan) as original:
-        for label, (x, y, w, h) in labels:
-            glyph = next(glyph for glyph in records if glyph["character"] == label)
-            assert glyph["metadata"]["source_bbox"] == {"x": x, "y": y, "width": w, "height": h}
-            assert glyph["source"]["source_checksum"] == source["sha256"]
-            png = Image.open(BytesIO(b64decode(glyph["asset"]["url"].split(",")[1]))).convert("RGB")
-            assert png.size == (w, h)
-            diff = ImageChops.difference(png, original.convert("RGB").crop((x, y, x+w, y+h)))
-            assert all(high <= 4 for _, high in diff.getextrema())
+    original = raster.decode(scan["buffer"] if isinstance(scan, dict) else scan.read_bytes())
+    for label, (x, y, w, h) in labels:
+        glyph = next(glyph for glyph in records if glyph["character"] == label)
+        assert glyph["metadata"]["source_bbox"] == {"x": x, "y": y, "width": w, "height": h}
+        assert glyph["source"]["source_checksum"] == source["sha256"]
+        png = raster.decode(b64decode(glyph["asset"]["url"].split(",")[1]))
+        assert png.shape[:2] == (h, w)
+        diff = png[..., :3].astype(np.int16) - original[y:y+h, x:x+w, :3]
+        assert np.abs(diff).max() <= 4
     assisted = None
     if source.get("guided_region"):
         page.once("dialog", lambda dialog: dialog.accept())

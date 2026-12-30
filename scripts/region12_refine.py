@@ -4,13 +4,11 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from hashlib import sha256
-from io import BytesIO
 import json
 from pathlib import Path
 import re
 
-import numpy as np
-from PIL import Image
+from visual_raster import raster
 
 from historical_packs import ROOT, write_pack
 from region12_pack import archive, digest
@@ -54,8 +52,7 @@ def select(source, folder, index, report):
                 raw = (source / "pages" / page).read_bytes()
                 if sha256(raw).hexdigest() != meta["page_sha256"]:
                     raise ValueError("Locator changed")
-                with Image.open(BytesIO(raw), formats=["JPEG"]) as image:
-                    pixels = np.asarray(image.convert("L"))
+                pixels = raster.gray(raster.decode(raw, ("JPEG",)))
                 light_ink = meta["material_class"] == "rubbing" or key in {"200326982", "200351280"}
                 ink = pixels > (102 if meta["material_class"] == "rubbing" else 120) if light_ink else pixels < 125
                 last = page

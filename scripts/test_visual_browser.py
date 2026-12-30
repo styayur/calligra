@@ -2,13 +2,13 @@
 import argparse
 from base64 import b64decode, b64encode
 from hashlib import sha256
-from io import BytesIO
 import json
 from statistics import mean, pstdev
 import time
 import zipfile
 from pathlib import Path
-from PIL import Image
+from visual_raster import raster
+import numpy as np
 from playwright.sync_api import sync_playwright, expect
 
 PUBLIC = Path(__file__).resolve().parents[1] / 'apps/web/public'
@@ -37,12 +37,12 @@ def measure_placement(manifest):
             assert source['source']['dataset'] == 'CODH Kuzushiji'
             data = codh_mask(asset['checksum'])
         assert sha256(data).hexdigest() == asset['checksum']
-        alpha = Image.open(BytesIO(data)).getchannel('A')
-        width, height = alpha.size
+        alpha = raster.decode(data)[..., 3]
+        height, width = alpha.shape
         assert (width, height) == (asset['width'], asset['height'])
         mass = sum(alpha.tobytes())
         centroid = sum((i % width + .5) * value for i, value in enumerate(alpha.tobytes())) / mass
-        _, top, _, bottom = alpha.point(lambda value: 255 if value >= 64 else 0).getbbox()
+        _, top, _, bottom = raster.bounds(alpha >= 64)
         masks[key] = (width, height, mass, centroid - width / 2, top - height / 2, bottom - height / 2)
 
     def evaluate(optical):
@@ -187,10 +187,9 @@ with sync_playwright() as p:
         assert manifest['missing']==[{'character':'😀','positions':[1031]}]
         selected=[s['glyph'] for p in manifest['pages'] for s in p['slots'] if s['character']=='明']
         assert len(set(selected))>1,'repeat variation should choose multiple available candidates'
-        import io
-        im=Image.open(io.BytesIO(z.read('pages/0001.png')))
-        assert im.size==(800,1100)
-        assert len(im.convert('RGB').getcolors(800*1100))>1,'export must contain actual ink'
+        im=raster.decode(z.read('pages/0001.png'))
+        assert im.shape[:2]==(1100,800)
+        assert np.any(im[..., :3] != im[0, 0, :3]),'export must contain actual ink'
         placement = {'ChineseFonts': measure_placement(manifest)}
     # Cancellation keeps completed result.
     page.get_by_label('长卷内容',exact=True).fill('山'*10000)
@@ -222,7 +221,7 @@ with sync_playwright() as p:
                 assert json.loads(z.read('attribution.json'))['artwork_license'] == 'CC-BY-SA-4.0'
             placement['CODH' if tradition == 'Japanese' else 'KoreanFonts'] = measure_placement(manifest)
             preview = page.locator('.roll-page canvas').first.evaluate("canvas => canvas.toDataURL()")
-            assert Image.open(BytesIO(b64decode(preview.split(',')[1]))).tobytes() == Image.open(BytesIO(z.read('pages/0001.png'))).tobytes()
+            assert np.array_equal(raster.decode(b64decode(preview.split(',')[1])), raster.decode(z.read('pages/0001.png')))
     exercise_pack_composition(page)
     assert not errors,errors
     report={'workbench1000Seconds':round(workbench_seconds,2),'roll1031Seconds':round(roll_seconds,2),

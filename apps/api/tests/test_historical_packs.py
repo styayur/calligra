@@ -8,7 +8,8 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from PIL import Image
+import cv2
+import numpy as np
 
 from app.providers.base import RawGlyphRecord
 from app.providers.codh import CODH_RIGHTS
@@ -21,12 +22,10 @@ import import_codh
 
 
 def image_bytes(format, width=32, mark=True):
-    image = Image.new("L", (width, 32), 226)
+    image = np.full((32, width), 226, np.uint8)
     if mark:
-        image.paste(26, (2, 2, 12, 24))
-    buffer = io.BytesIO()
-    image.save(buffer, format=format)
-    return buffer.getvalue()
+        image[2:24, 2:12] = 26
+    return cv2.imencode("." + format.lower(), image)[1].tobytes()
 
 
 def record():

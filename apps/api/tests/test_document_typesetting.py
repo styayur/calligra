@@ -4,7 +4,6 @@ import xml.etree.ElementTree as ET
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from PIL import Image
 import pytest
 
 from app.config import Settings

@@ -1,13 +1,12 @@
 """Decoder fixtures exercise the optional route without downloading any models."""
 from base64 import b64encode
 from hashlib import sha256
-from io import BytesIO
 import json
 import sys
 from types import SimpleNamespace
 
 import numpy as np
-from PIL import Image
+from app.utils import raster
 import pytest
 from fastapi.testclient import TestClient
 
@@ -16,17 +15,15 @@ from launch_companion import create_companion
 
 
 def crop(size=64):
-    image = Image.new("L", (size, size), "white")
-    image.paste(30, (12, 4, 21, 55))
-    output = BytesIO()
-    image.save(output, "PNG")
-    return b64encode(output.getvalue()).decode()
+    image = np.full((size, size), 255, np.uint8)
+    image[4:55, 12:21] = 30
+    return b64encode(raster.png(image)).decode()
 
 
 def test_crop_validation_and_empty_ink():
-    assert ocr._normalize(Image.new("L", (64, 64), 80)) is None
-    assert ocr._normalize(Image.new("L", (64, 64), 255)) is None
-    assert extraction_ocr.decode_crop(crop()).size == (64, 64)
+    assert ocr._normalize(np.full((64, 64), 80, np.uint8)) is None
+    assert ocr._normalize(np.full((64, 64), 255, np.uint8)) is None
+    assert extraction_ocr.decode_crop(crop()).shape == (64, 64, 3)
     for invalid in (crop(385), "!", "A" * 600001):
         with pytest.raises(ValueError):
             extraction_ocr.decode_crop(invalid)
@@ -53,18 +50,19 @@ def test_brush_profiles_are_local_optional_and_preserve_existing_mobile():
         assert ocr._suggestion(profile, "時", threshold / 100)["suggestion"] == "時"
         assert ocr._suggestion(profile, "時時", 1.0)["suggestion"] is None
 
-    red = Image.new("RGB", (64, 64), (220, 200, 180))
-    red.paste((220, 30, 10), (8, 4, 24, 60))
+    red = np.full((64, 64, 3), (220, 200, 180), np.uint8)
+    red[4:60, 8:24] = (220, 30, 10)
     assert ocr._normalize(red) is not None
     assert ocr._brush(red) is None
-    red.paste((25, 25, 25), (36, 8, 46, 56))
+    red[8:56, 36:46] = (25, 25, 25)
     snapshot = red.tobytes()
-    assert ocr._brush(red).getextrema() == (0, 255)
+    brush = ocr._brush(red)
+    assert (brush.min(), brush.max()) == (0, 255)
     assert red.tobytes() == snapshot
 
 
 def test_vertical_line_consensus_and_ctc():
-    image = Image.new("L", (64, 64), "white")
+    image = np.full((64, 64), 255, np.uint8)
 
     def session(indices):
         raw = np.eye(3)[indices][None]

@@ -1,7 +1,9 @@
 import hashlib,io,json,stat,struct,zipfile,zlib
 from pathlib import Path
 import pytest
-from PIL import Image
+import numpy as np
+from app.utils import raster
+import cv2
 from sqlalchemy import func,select
 from app.database import Database
 from app.models import Glyph
@@ -42,14 +44,14 @@ def test_malformed_corpus_receipts(tmp_path,manifest):
     with pytest.raises(ValueError): CODHKuzushijiProvider(path)
 
 def test_image_dimension_bomb_before_decode():
-    out=io.BytesIO();Image.new('RGBA',(1,1),'black').save(out,format='PNG')
+    out = io.BytesIO(raster.png(np.full((1, 1, 4), (0, 0, 0, 255), np.uint8)))
     data=bytearray(out.getvalue());data[16:24]=struct.pack('>II',10000,10000)
     data[29:33]=struct.pack('>I',zlib.crc32(data[12:29]))
     with pytest.raises(ValueError): inspect_asset_bytes(bytes(data))
 
 def test_checksum_mismatch_and_disguised_image(tmp_path):
     original=json.loads((ROOT/'samples/japanese/historical/sample/manifest.json').read_text(encoding='utf-8'))['assets'][0]
-    out=io.BytesIO();Image.new('RGB',(2,2)).save(out,format='BMP')
+    out = io.BytesIO(cv2.imencode('.bmp', np.zeros((2, 2, 3), np.uint8))[1].tobytes())
     (tmp_path/'crop.jpg').write_bytes(out.getvalue())
     item={**original,'file':'crop.jpg','sha256':hashlib.sha256(out.getvalue()).hexdigest()}
     path=tmp_path/'manifest.json';path.write_text(json.dumps({'schema_version':2,'assets':[item]}),encoding='utf-8')
@@ -58,7 +60,7 @@ def test_checksum_mismatch_and_disguised_image(tmp_path):
     with pytest.raises(ValueError,match='checksum'):list(CODHKuzushijiProvider(path).iter_records())
 
 def test_cancelled_checkpoint_and_checksum_deduplication(tmp_path):
-    out=io.BytesIO();Image.new('RGBA',(8,8),'black').save(out,format='PNG')
+    out = io.BytesIO(raster.png(np.full((8, 8, 4), (0, 0, 0, 255), np.uint8)))
     class Records(DatasetProvider):
         name='checkpoint-test'
         def __init__(self,cancelled=False):self.cancelled=cancelled
