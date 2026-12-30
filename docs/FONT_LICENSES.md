@@ -11,6 +11,8 @@ The importer does not infer legal permission from a license name. Every font ent
 - Reserved font names: modified versions must follow the reserved-name rules.
 - Documents created with the font are not required to be OFL.
 
+The [upstream records](../samples/fonts/upstream.json) pin the original font and OFL text for each bundled family to a single source revision. The offline asset check compares the upstream digest with the source manifest and checks the complete distributed notice including attribution. The notice digest uses UTF-8 without a BOM, LF line endings and no surrounding whitespace. The Japanese coverage subset has a separate derivative digest and a renamed family.
+
 Bundled examples: Ma Shan Zheng (楷书), Zhi Mang Xing (行书), Liu Jian Mao Cao (草书).
 
 Also bundled: **Yuji Syuku / Mai / Boku / Akari / Akebono**, Version 3.002, Kinuta Font Factory / Yuji Kataoka, pinned commit `efec977b14b57c19eb85d468edcfbbad13139e67`. See [exact per-font checksums and attribution](../third_party/japanese/yuji/provenance.json), [original OFL text](../third_party/japanese/yuji/OFL.txt) and [font manifest](../samples/fonts/japanese/manifest.json). Runtime compressed TTFs decompress to the exact original binaries. No modified fonts are renamed or marketed as original manuscripts.

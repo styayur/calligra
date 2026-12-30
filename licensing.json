@@ -1,0 +1,123 @@
+{
+  "baseline": "4476bc1abf283c0f65a2494f8936622cff0730f4",
+  "spdxExpression": "AGPL-3.0-only OR GPL-3.0-or-later",
+  "scope": "Original application code exclusively owned by styayur in the listed Git blobs only",
+  "excluded": "unverified historical commits, API, demo glyphs, fonts, scans, indexes, CODH adaptations and third-party inputs",
+  "files": [
+    {
+      "path": "apps/web/src/components/documents/DocumentTypesetting.tsx",
+      "blob": "3ae27d6566c72fe980cfda2bb26428418d92e7b2",
+      "history": [
+        "648f6c3bef14d80e3069a047a2e8210b171a5631",
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28",
+        "db8890b80be8e357f736e2f2ae434d4bb1d3674e"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/editor/AndroidUpdates.tsx",
+      "blob": "c4cd24ee1221b797b4ba2a08b45f5a91ab933a6b",
+      "history": [
+        "a890ba3c2a26023ef2a95fb05562276e60650c20",
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/editor/CompanionControls.tsx",
+      "blob": "701971518434c334d514b35cd337a83e1471c32a",
+      "history": [
+        "648f6c3bef14d80e3069a047a2e8210b171a5631",
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28",
+        "db8890b80be8e357f736e2f2ae434d4bb1d3674e"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/editor/HelpDialog.tsx",
+      "blob": "5c9fa712c76727f789173a3d4048702569c1d68d",
+      "history": [
+        "9239b3a7ae704230af3a62dd625aed7e1ff48be2"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/editor/LanguageSelect.tsx",
+      "blob": "ba676d3fff6b69c24096b60e3165d8e4cf9efceb",
+      "history": [
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/editor/OfflineControls.tsx",
+      "blob": "0fd885b8160f95f8df408970468e5cb55482a33a",
+      "history": [
+        "62e9ad11179b39538216fdcbdc31e5a67b37c170",
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/editor/PdfSettings.tsx",
+      "blob": "dbf987f33aaba3614cc328c864b4efbe2419cc55",
+      "history": [
+        "648f6c3bef14d80e3069a047a2e8210b171a5631"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/fonts/FontStudio.tsx",
+      "blob": "578d4db3c92b60f70c2143e42a2b2ae8086d5afe",
+      "history": [
+        "2ad2bfd24e4c8b69ee319fd29837c2a01d0f9c41",
+        "648f6c3bef14d80e3069a047a2e8210b171a5631",
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28",
+        "db8890b80be8e357f736e2f2ae434d4bb1d3674e"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/glyph-browser/RegionalFontSelect.tsx",
+      "blob": "cf703d81d786d279a64b10bfc76e8a10d4a79c95",
+      "history": [
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/glyph-browser/RestorationPanel.tsx",
+      "blob": "07f0e66c318e59363a2ed1c1ec9efbd53460a6ca",
+      "history": [
+        "648f6c3bef14d80e3069a047a2e8210b171a5631"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/glyph-browser/SourcePolicyControls.tsx",
+      "blob": "9152d4f31b7e33cfa829e8973925fc723595965e",
+      "history": [
+        "648f6c3bef14d80e3069a047a2e8210b171a5631",
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28",
+        "7b9e997c93bc62ea3dc2247e2ebf414953fd8058"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/glyph-browser/SourceStudy.tsx",
+      "blob": "8bcd52179aa5fb75336c99ba91b0e4a25cdadc53",
+      "history": [
+        "2ad2bfd24e4c8b69ee319fd29837c2a01d0f9c41"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/glyph-browser/TypographyControls.tsx",
+      "blob": "9c64b4e5aca46bb0fe1d6866ba49800b1dce90c4",
+      "history": [
+        "0c47e7b40bb9a813dae0db79f1f9e0dc1388d373"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/materials/Materials.tsx",
+      "blob": "dedb69641e70d964650dbdc0b891e079c57e940a",
+      "history": [
+        "62e9ad11179b39538216fdcbdc31e5a67b37c170",
+        "a890ba3c2a26023ef2a95fb05562276e60650c20",
+        "2ad2bfd24e4c8b69ee319fd29837c2a01d0f9c41",
+        "648f6c3bef14d80e3069a047a2e8210b171a5631",
+        "0c47e7b40bb9a813dae0db79f1f9e0dc1388d373",
+        "34a7fe48b9f1516fe4d68493a00d484c45c75e28",
+        "db8890b80be8e357f736e2f2ae434d4bb1d3674e"
+      ]
+    }
+  ]
+}

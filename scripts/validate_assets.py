@@ -26,6 +26,9 @@ def main():
             if entry['rights']['redistribution_allowed'] is not True: raise ValueError('Non-redistributable font in core')
             originals[entry['id']]=entry
     if set(originals)!={font['id'] for font in catalog}: raise ValueError('Catalog packs differ')
+    upstream = json.loads((ROOT / 'samples/fonts/upstream.json').read_text(encoding='utf-8'))
+    if upstream.keys() != originals.keys():
+        raise ValueError("Each bundled font needs an upstream licence record")
     for entry in catalog:
         source=originals[entry['id']]
         for field in ('sha256','source_role','language','locale','writing_tradition','license','original_sha256'):
@@ -47,7 +50,15 @@ def main():
             receipt = next(item for item in packed['fonts'] if item['id'] == entry['id'])
             if receipt.get('opentype') != {'path': asset.relative_to(ROOT).as_posix(), 'sha256': opentype['runtime_sha256']}:
                 raise ValueError('Supplemental OpenType receipt differs')
-        if not (runtime/entry['license_text']).is_file(): raise ValueError('Missing independently bundled font licence')
+        record = upstream[entry['id']]
+        revision = re.match(r'https://raw\.githubusercontent\.com/[^/]+/[^/]+/[0-9a-f]{40}/', record['source'])
+        if not revision or not record['license'].startswith(revision.group()):
+            raise ValueError(f"Font and licence revisions differ: {entry['id']}")
+        if source.get('original_sha256', source['sha256']) != record['source_sha256']:
+            raise ValueError(f"Upstream font digest differs: {entry['id']}")
+        notice = (runtime / entry['license_text']).read_text(encoding='utf-8-sig').strip()
+        if not notice or hashlib.sha256(notice.encode()).hexdigest() != record['license_text_sha256']:
+            raise ValueError(f"Distributed font licence differs from upstream: {entry['id']}")
     original_sample=json.loads((ROOT/'samples/japanese/historical/sample/manifest.json').read_text(encoding='utf-8'))
     for item in original_sample['assets']:
         data=(ROOT/'samples/japanese/historical/sample'/item['file']).read_bytes()
