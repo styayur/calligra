@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from visual_raster import raster
 import regex
 
 from historical_packs import ROOT  # sets up the repository's API imports
@@ -286,9 +286,8 @@ class Consensus:
         # Use a square recognition view for horizontally stretched scans. The
         # actual asset is the native mask. The second recognizer has a dynamic
         # width axis, so only 16 columns of right padding are needed here.
-        crop = Image.fromarray(255 - mask).resize((58, 58))
-        tile = Image.new("L", (64, 64), 255)
-        tile.paste(crop, (3, 3))
+        crop = raster.resize(255 - mask, 58, 58, kernel="cubic")
+        tile = np.pad(crop, 3, constant_values=255)
         first, confidence = ocr._hanmun(self.sessions["hanmun_ko"], tile, self.alphabets["hanmun_ko"])
         if confidence < .8 or not regex.fullmatch(r"\p{Unified_Ideograph}", first):
             if catalogue:
@@ -308,7 +307,7 @@ class Consensus:
 
     def paddle(self, tile):
         pixels = np.zeros((1, 3, 48, 64), dtype=np.float32)
-        pixels[0, :, :, :48] = np.asarray(tile.resize((48, 48)), dtype=np.float32) / 127.5 - 1
+        pixels[0, :, :, :48] = np.asarray(raster.resize(tile, 48, 48, kernel="cubic"), dtype=np.float32) / 127.5 - 1
         session = self.sessions["ppocr_zh"]
         sequence = session.run(None, {session.get_inputs()[0].name: pixels})[0][0]
         indices = sequence.argmax(axis=1)

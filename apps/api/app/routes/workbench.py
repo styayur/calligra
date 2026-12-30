@@ -12,7 +12,6 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from fontTools.ttLib import TTLibError
 from pydantic import BaseModel, Field
-from PIL import Image
 
 from app.schemas import GlyphRead
 from app.services.document_pdf import render_pdf
@@ -96,7 +95,7 @@ async def recognize_scan(request: Request):
         options = ScanRecognitionRequest.model_validate_json(raw)
         receipt = await run_in_threadpool(recognize_glyphs, options.crops, options.language, model_root)
         return JSONResponse(receipt, headers={"Cache-Control": "no-store"})
-    except (ValueError, OSError, Image.DecompressionBombError) as error:
+    except (ValueError, OSError) as error:
         raise HTTPException(422, str(error).splitlines()[0][:500]) from error
 
 
@@ -118,7 +117,7 @@ async def build_font(request: Request):
             approved_work=options.confirm_private_rights,
         )
         return zip_output(parts)
-    except (ValueError, OSError, Image.DecompressionBombError) as error:
+    except (ValueError, OSError) as error:
         raise HTTPException(422, str(error).splitlines()[0][:500]) from error
 
 

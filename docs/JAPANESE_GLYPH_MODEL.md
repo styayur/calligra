@@ -26,7 +26,7 @@ The same Han codepoint (for example 骨 or 辻) can have different Chinese and J
 
 ## OpenType shaping
 
-Japanese path: exact Unicode sequence → script/language → HarfBuzz `locl` and optionally `vert`/`vrt2` → glyph IDs/names/positions → raster asset. Python uses uharfbuzz + FreeType; offline web/Windows/Android uses local HarfBuzz WASM and canvas outline rasterization. Record features, locale, script, glyph IDs/names, source font checksum and output checksum. Chinese legacy Pillow/canvas rendering remains to preserve existing output and is explicitly marked as not locale-aware shaping.
+Japanese path: exact Unicode sequence → script/language → HarfBuzz `locl` and optionally `vert`/`vrt2` → glyph IDs/names/positions → raster asset. Python uses uharfbuzz + FreeType; offline web/Windows/Android uses local HarfBuzz WASM and canvas outline rasterization. Record features, locale, script, glyph IDs/names, source font checksum and output checksum. Chinese font imports from source now use the same HarfBuzz and FreeType path. Existing crops, stored provenance and browser canvas output remain unchanged. Newly imported glyphs may have different raster bounds or checksums.
 
 Yuji remains the primary modern Japanese calligraphy source. Klee One adds independent handwriting candidates. A renamed, OFL-licensed Source Han Serif JP subset covers the reviewed characters missing from both; its `coverage-fallback` role ranks below those visual sources and is still Japanese / `ja-JP` in strict mode. CODH historical crops remain a separate `original` source category. [Pinned coverage results and reproduction](JAPANESE_COVERAGE.md).
 

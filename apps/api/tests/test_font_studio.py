@@ -4,7 +4,8 @@ from io import BytesIO
 
 import freetype
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw
+import numpy as np
+from app.utils import raster
 import pytest
 import uharfbuzz as hb
 
@@ -13,14 +14,11 @@ from app.services.font_studio import USER_PERMISSION, compile_font
 
 
 def glyph(character, *, permission=True):
-    image = Image.new("RGBA", (64, 64))
-    drawing = ImageDraw.Draw(image)
-    drawing.rectangle((6, 6, 55, 55), fill="black")
-    drawing.rectangle((14, 14, 46, 46), fill=(0, 0, 0, 0))
-    drawing.rectangle((14, 34, 46, 38), fill="black")
-    file = BytesIO()
-    image.save(file, "PNG")
-    data = file.getvalue()
+    image = np.zeros((64, 64, 4), np.uint8)
+    image[6:56, 6:56, 3] = 255
+    image[14:47, 14:47, 3] = 0
+    image[34:39, 14:47, 3] = 255
+    data = raster.png(image)
     return GlyphRead.model_validate({
         "id": character, "character": character,
         "source": {"dataset": "test synthetic shapes", "license": USER_PERMISSION,

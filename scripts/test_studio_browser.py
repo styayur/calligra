@@ -1,15 +1,14 @@
 """Browser regression checks. Run against Vite in desktop mode.
 
 python scripts/test_studio_browser.py --url http://127.0.0.1:5178 --channel msedge
-Requires playwright and pillow. Screenshots/downloads go into ignored work/.
+Requires Playwright and the Companion dependencies. Screenshots/downloads go into ignored work/.
 """
 import argparse
 from hashlib import sha256
-import io
 import json
 from pathlib import Path
 from urllib.parse import urljoin
-from PIL import Image
+from visual_raster import raster
 from playwright.sync_api import sync_playwright, expect
 
 parser = argparse.ArgumentParser()
@@ -110,11 +109,11 @@ with sync_playwright() as p:
     page.get_by_label('透明背景').check()
     with page.expect_download() as download:
         page.get_by_role('button', name='下载 PNG', exact=True).click()
-    png = Image.open(download.value.path()).convert('RGBA')
-    assert png.size == (original['canvas']['width'] * 2, original['canvas']['height'] * 2)
-    assert png.getpixel((0, 0))[3] == 0
-    assert png.getchannel('A').getbbox() is not None
-    png.save(output / 'studio-export.png')
+    png = raster.decode(Path(download.value.path()).read_bytes())
+    assert png.shape[1::-1] == (original['canvas']['width'] * 2, original['canvas']['height'] * 2)
+    assert png[0, 0, 3] == 0
+    assert raster.bounds(png[..., 3]) is not None
+    (output / 'studio-export.png').write_bytes(raster.png(png))
 
     # Partial missing glyphs preserve a cell; total failure must preserve artwork.
     page.get_by_label('集字内容').fill('山😀水')
@@ -162,9 +161,9 @@ with sync_playwright() as p:
         assert response.ok, asset_url
         data = response.body()
         assert sha256(data).hexdigest() == glyph['asset']['checksum']
-        with Image.open(io.BytesIO(data)) as ink:
-            low, high = ink.getchannel('A').getextrema()
-            assert 0 <= low < high <= 255 and low < 128
+        alpha = raster.decode(data)[..., 3]
+        low, high = alpha.min(), alpha.max()
+        assert 0 <= low < high <= 255 and low < 128
 
     # Import a saved project, reject malformed data before replacing the current work.
     page.on('dialog', lambda dialog: dialog.accept())

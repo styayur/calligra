@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 from app.providers.base import RawGlyphRecord
-from app.utils.image_meta import AssetMetadata, inspect_asset_bytes, inspect_asset_file, sha256_bytes
+from app.utils.image_meta import MAX_ASSET_BYTES, AssetMetadata, inspect_asset_bytes, sha256_bytes
 from app.utils.paths import safe_filename, slugify
 
-MAX_REMOTE_BYTES = 100 * 1024 * 1024
+MAX_REMOTE_BYTES = MAX_ASSET_BYTES
 
 
 @dataclass(slots=True)
@@ -45,8 +44,13 @@ class AssetStore:
 
     def _write(self, destination: Path, data: bytes) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
-        if not destination.exists():
-            destination.write_bytes(data)
+        try:
+            with destination.open("xb") as stream:
+                stream.write(data)
+        except FileExistsError:
+            with destination.open("rb") as existing:
+                if existing.read(len(data) + 1) != data:
+                    raise ValueError("Stored asset does not match the inspected bytes")
 
     def persist(self, record: RawGlyphRecord) -> StoredAsset:
         if record.asset_bytes is not None:
@@ -62,13 +66,13 @@ class AssetStore:
             source = record.asset_path.resolve()
             if not source.is_file():
                 raise FileNotFoundError(f"Asset does not exist: {source}")
-            metadata = inspect_asset_file(source)
+            with source.open("rb") as stream:
+                data = stream.read(MAX_ASSET_BYTES + 1)
+            metadata = inspect_asset_bytes(data, source.name)
             destination = self._destination(
                 record.dataset, record.character, metadata, record.original_filename or source.name
             )
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            if not destination.exists():
-                shutil.copy2(source, destination)
+            self._write(destination, data)
             relative_url = destination.relative_to(self.root).as_posix()
             return self._result(f"/assets/{relative_url}", metadata, record)
 
@@ -78,7 +82,7 @@ class AssetStore:
                 with urlopen(request, timeout=30) as response:  # noqa: S310
                     data = response.read(MAX_REMOTE_BYTES + 1)
                 if len(data) > MAX_REMOTE_BYTES:
-                    raise ValueError("Remote asset exceeds the 100 MB import limit")
+                    raise ValueError("Remote asset exceeds the 40 MB import limit")
                 metadata = inspect_asset_bytes(data, record.original_filename)
                 destination = self._destination(
                     record.dataset, record.character, metadata, record.original_filename

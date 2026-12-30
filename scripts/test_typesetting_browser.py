@@ -8,7 +8,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
-from PIL import Image, ImageChops, ImageDraw
+from visual_raster import raster
+import numpy as np
 
 
 def exercise(page, gallery=None):
@@ -176,9 +177,9 @@ def exercise_flow(page, composer, compose, gallery):
             png = ZipFile(BytesIO(data)) if data.startswith(b"PK") else None
             if png:
                 data = png.read(next(name for name in png.namelist() if name.endswith(".png")))
-            image = Image.open(BytesIO(data)).convert("RGB")
-            bounds = ImageChops.difference(image, Image.new("RGB", image.size, "white")).getbbox()
-            assert bounds and 0 < bounds[0] < bounds[2] < image.width and 0 < bounds[1] < bounds[3] < image.height
+            image = raster.decode(data)[..., :3]
+            bounds = raster.bounds(np.any(image != 255, axis=2))
+            assert bounds and 0 < bounds[0] < bounds[2] < image.shape[1] and 0 < bounds[1] < bounds[3] < image.shape[0]
             if gallery:
                 gallery.mkdir(parents=True, exist_ok=True)
                 (gallery / f"{index + 1}-{mode}.png").write_bytes(data)
@@ -201,14 +202,11 @@ def exercise_flow(page, composer, compose, gallery):
 
 
 def exercise_reviewed_group(page, composer, compose):
-    scan = Image.new("RGB", (80, 120), "white")
-    draw = ImageDraw.Draw(scan)
-    draw.line([(15, 10), (50, 30), (20, 45), (57, 80), (22, 105)], fill="black", width=4)
-    original = BytesIO()
-    scan.save(original, format="PNG")
+    # The original five-point synthetic stroke, frozen at its exact PNG bytes.
+    original = (Path(__file__).resolve().parents[1] / "tests/fixtures/synthetic-group-test.png").read_bytes()
     page.get_by_role("button", name="素材", exact=True).click()
     page.get_by_label("原图", exact=True).set_input_files(
-        {"name": "synthetic-group-test.png", "mimeType": "image/png", "buffer": original.getvalue()})
+        {"name": "synthetic-group-test.png", "mimeType": "image/png", "buffer": original})
     page.get_by_label("传统", exact=True).select_option("Japanese")
     page.get_by_label("同一原图切框内的连绵假名").check()
     page.get_by_label("确认文字", exact=True).fill("あい")
@@ -224,7 +222,7 @@ def exercise_reviewed_group(page, composer, compose):
     glyph = project["glyphs"][0]
     assert glyph["textRange"] == {"start": 0, "end": 2}
     assert glyph["character"] == "あい" and glyph["provenance"]["type"] == "original"
-    assert glyph["source"]["source_checksum"] == sha256(original.getvalue()).hexdigest()
+    assert glyph["source"]["source_checksum"] == sha256(original).hexdigest()
     assert glyph["metadata"]["original_group"]["region"] == {"x": 0, "y": 0, "width": 80, "height": 120}
     assert not glyph["source"]["rights"]["redistribution_allowed"]
     return {"synthetic_UI_fixture": True, "range": glyph["textRange"], "confirmed_text": glyph["character"]}
@@ -260,11 +258,10 @@ def exercise_scroll(page):
         assert all(original[slot["start"]:slot["end"]] == slot["character"] for slot in slots)
         assert all(manifest["glyphs"][slot["glyph"]]["metadata"]["font_id"] == "yuji-boku" for slot in slots)
         assert next(slot for slot in slots if slot["character"] == "12")["position"]["rotation"] == 0
-        observed = Image.open(BytesIO(b64decode(preview.split(",", 1)[1]))).convert("RGB")
-        exported = Image.open(BytesIO(output.read("pages/0001.png"))).convert("RGB")
-        difference = ImageChops.difference(observed, exported)
-        assert difference.getbbox() is None, (difference.getbbox(), difference.getextrema())
-        assert ImageChops.difference(exported, Image.new("RGB", (800, 1100), "white")).getbbox()
+        observed = raster.decode(b64decode(preview.split(",", 1)[1]))[..., :3]
+        exported = raster.decode(output.read("pages/0001.png"))[..., :3]
+        np.testing.assert_array_equal(observed, exported)
+        assert exported.shape == (1100, 800, 3) and np.any(exported != 255)
     return {"pages": len(manifest["pages"]), "source_ranges": len(slots), "preview_matches_png": True}
 
 

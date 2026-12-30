@@ -17,7 +17,7 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from PIL import Image
+from app.utils.raster import kind
 from app.domain import CharacterIdentity, ScriptMetadata, codepoints, unicode_script, require_rights
 from app.providers.base import RawGlyphRecord
 from app.providers.japanese_historical import JapaneseHistoricalProvider
@@ -112,9 +112,11 @@ class CODHKuzushijiProvider(JapaneseHistoricalProvider):
         self.cancelled, self.characters, self.limit = cancelled, characters, limit
 
     def _record(self, item: dict, data: bytes, source_checksum: str):
-        with Image.open(io.BytesIO(data)) as image:
-            if image.format not in {'JPEG','PNG'}:
-                raise ValueError('CODH display assets must be JPEG or PNG')
+        try:
+            if kind(data) not in ("JPEG", "PNG"):
+                raise ValueError("CODH display assets must be JPEG or PNG")
+        except OSError as exc:
+            raise ValueError("CODH display assets must be JPEG or PNG") from exc
         identity = CharacterIdentity.model_validate(item.get("identity") or {"text": item["character"]})
         culture = ScriptMetadata.model_validate(item.get("culture") or {})
         metadata = inspect_asset_bytes(data, item["file"])
