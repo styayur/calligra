@@ -7,7 +7,9 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageFilter
+import numpy as np
+import pyvips
+from visual_raster import raster
 
 from build_regional_packs import page
 from historical_packs import make_glyph, write_pack
@@ -17,27 +19,27 @@ from app.providers.pack_v1 import LocalChunks, PackProviderV1
 NAME = "蘭亭序（神龍本，古摹本）"
 
 
-def occurrences(meta: dict, image: Image.Image):
+def occurrences(meta: dict, image: np.ndarray):
     # Retain occurrence and pack IDs from the original independent study pack.
     source = dict(page=Path(meta["image"]).name, source_checksum=meta["sha256"], page_sha256=meta["sha256"],
                   processing="ink-mask", material_class="calligraphy-copy", glyph_review="pending",
                   attribution=meta["attribution"], record_uri=meta["institution_uri"], image_uri=meta["image_uri"],
-                  file_record_uri=meta["record_uri"], source_dimensions=list(image.size))
+                  file_record_uri=meta["record_uri"], source_dimensions=list(image.shape[1::-1]))
     masks = set()
     for item in meta["labels"]:
         x, y, w, h = item["source_bbox"]
-        if not (0 <= x < x + w <= image.width and 0 <= y < y + h <= image.height):
+        if not (0 <= x < x + w <= image.shape[1] and 0 <= y < y + h <= image.shape[0]):
             raise ValueError("Invalid annotation")
         # Suppress vermilion and paper texture without generating replacement strokes.
-        red = image.crop((x, y, x+w, y+h)).getchannel("R")
-        alpha = Image.blend(red, red.filter(ImageFilter.MedianFilter(3)), .3).point(
-            lambda v: min(255, max(0, round((128-v)*2.93))))
-        ink = Image.new("RGBA", red.size, (22, 20, 18, 0))
-        ink.putalpha(alpha)
-        buf = BytesIO()
-        ink.save(buf, "PNG")
+        red = image[y:y+h, x:x+w, 0]
+        smooth = pyvips.Image.new_from_array(red).median(3).numpy()
+        channel = (red * .7 + smooth * .3).astype(np.uint8)
+        alpha = np.clip(np.rint((128 - np.arange(256)) * 2.93), 0, 255).astype(np.uint8)[channel]
+        ink = np.full((*red.shape, 4), (22, 20, 18, 0), np.uint8)
+        ink[..., 3] = alpha
+        buf = BytesIO(raster.png(ink))
         digest = sha256(buf.getvalue()).digest()
-        if digest in masks or alpha.getextrema()[1] < 128:
+        if digest in masks or alpha.max() < 128:
             raise ValueError("Duplicate or empty mask")
         masks.add(digest)
         record = RawGlyphRecord(

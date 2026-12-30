@@ -1,11 +1,10 @@
 """Production browser regression: Japanese fonts, history, vertical typography and exports."""
 import argparse
 import base64
-import io
 import json
 import zipfile
 from pathlib import Path
-from PIL import Image
+from visual_raster import raster
 from playwright.sync_api import sync_playwright, expect
 
 expected_version = json.loads((Path(__file__).resolve().parents[1] / 'release/version.json').read_text(encoding='utf-8'))['version']
@@ -49,8 +48,8 @@ def main():
         assert by_char['国']['variant']['type']=='shinjitai' and by_char['國']['variant']['type']=='kyujitai'
         assert by_char['か\u3099']['identity']['codepoints']==['U+304B','U+3099']
         for char in '、。':
-            alpha=Image.open(io.BytesIO(base64.b64decode(by_char[char]['asset']['url'].split(',')[1]))).getchannel('A')
-            bounds=alpha.getbbox(); assert bounds and (bounds[0]+bounds[2])/2>300 and (bounds[1]+bounds[3])/2<200
+            alpha=raster.decode(base64.b64decode(by_char[char]['asset']['url'].split(',')[1]))[..., 3]
+            bounds=raster.bounds(alpha); assert bounds and (bounds[0]+bounds[2])/2>300 and (bounds[1]+bounds[3])/2<200
         # Same selected font/sequence produces the same bitmap across regeneration.
         page.get_by_role('button',name='生成作品',exact=True).click()
         expect(composer.locator('.feedback')).to_contain_text('已排入 13 字',timeout=120000)
@@ -78,8 +77,8 @@ def main():
         assert all(g['metadata']['shaping']['direction']=='ltr' for g in horizontal['glyphs'])
         for g in horizontal['glyphs']:
             if g['character'] in '、。':
-                alpha=Image.open(io.BytesIO(base64.b64decode(g['asset']['url'].split(',')[1]))).getchannel('A')
-                bounds=alpha.getbbox(); assert bounds and (bounds[0]+bounds[2])/2<200 and (bounds[1]+bounds[3])/2>300
+                alpha=raster.decode(base64.b64decode(g['asset']['url'].split(',')[1]))[..., 3]
+                bounds=raster.bounds(alpha); assert bounds and (bounds[0]+bounds[2])/2<200 and (bounds[1]+bounds[3])/2>300
         composer.get_by_role('button',name='竖排',exact=True).click()
         composer.get_by_label('缺字时允许其他日文字体补字').check()
         composer.get_by_label('集字内容').fill('㐆')

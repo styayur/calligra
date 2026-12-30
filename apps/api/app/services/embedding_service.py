@@ -4,14 +4,14 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 import numpy as np
-from PIL import Image, ImageOps
+from app.utils import raster
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Glyph, GlyphEmbedding
 from app.schemas import EmbeddingIndexResult, GlyphRead, SimilarGlyphItem, SimilarityResponse
 from app.services.glyph_service import glyph_to_schema
-from app.utils.image_meta import oriented_raster
+from app.utils.image_meta import MAX_ASSET_BYTES, decode_display_raster
 
 MODEL_NAME = "visual-geometry-256-v1"
 IMAGE_SIZE = 64
@@ -25,40 +25,22 @@ class VisualGlyphEmbedder:
     model_name = MODEL_NAME
 
     @staticmethod
-    def _crop_ink(image: Image.Image) -> Image.Image:
-        rgba = image.convert("RGBA")
-        alpha = rgba.getchannel("A")
-        if alpha.getextrema()[0] < 255:
-            box = alpha.getbbox()
-        else:
-            grayscale = rgba.convert("L")
-            ink = grayscale.point(lambda value: 255 if value < 245 else 0)
-            box = ink.getbbox()
-        return rgba.crop(box) if box else rgba
-
-    @staticmethod
-    def _normalize_polarity(image: Image.Image) -> Image.Image:
-        grayscale = image.convert("L")
-        width, height = grayscale.size
-        border = 2
-        corners = [
-            grayscale.crop((0, 0, border, border)).resize((1, 1)).getpixel((0, 0)),
-            grayscale.crop((max(0, width - border), 0, width, border)).resize((1, 1)).getpixel((0, 0)),
-            grayscale.crop((0, max(0, height - border), border, height)).resize((1, 1)).getpixel((0, 0)),
-            grayscale.crop((max(0, width - border), max(0, height - border), width, height)).resize((1, 1)).getpixel((0, 0)),
-        ]
-        if sum(corners) / len(corners) < 127:
-            return ImageOps.invert(grayscale)
-        return grayscale
-
-    @classmethod
-    def embed_image(cls, image: Image.Image) -> np.ndarray:
-        cropped = cls._crop_ink(image)
-        normalized = cls._normalize_polarity(cropped)
-        side = max(normalized.width, normalized.height, 1)
-        square = Image.new("L", (side, side), 255)
-        square.paste(normalized, ((side - normalized.width) // 2, (side - normalized.height) // 2))
-        resized = square.resize((IMAGE_SIZE, IMAGE_SIZE), Image.Resampling.LANCZOS)
+    def embed_image(image: np.ndarray) -> np.ndarray:
+        box = raster.ink_bounds(image)
+        if box:
+            x, y, right, bottom = box
+            image = image[y:bottom, x:right]
+        gray = raster.gray(image)
+        h, w = gray.shape
+        corners = [gray[:2, :2], gray[-2:, :2], gray[:2, -2:], gray[-2:, -2:]]
+        if np.mean([corner.mean() for corner in corners]) < 127:
+            gray = 255 - gray
+        side = max(w, h)
+        # Pad lazily so a long, narrow glyph cannot allocate a huge square.
+        import pyvips
+        square = pyvips.Image.new_from_array(gray).embed(
+            (side - w) // 2, (side - h) // 2, side, side, extend="white")
+        resized = square.resize(IMAGE_SIZE / side, kernel="lanczos3").numpy()
         ink = 1.0 - np.asarray(resized, dtype=np.float32) / 255.0
         gradient_y, gradient_x = np.gradient(ink)
         cell_size = IMAGE_SIZE // CELLS
@@ -96,7 +78,8 @@ class EmbeddingService:
             path = (self.assets_dir / relative).resolve()
             if self.assets_dir not in path.parents:
                 raise ValueError("Asset path escapes the configured storage root")
-            return path.read_bytes()
+            with path.open('rb') as stream:
+                return stream.read(MAX_ASSET_BYTES + 1)
         if glyph.asset_url.startswith(("http://", "https://")):
             if not self.fetch_remote:
                 raise ValueError("Remote assets are disabled for embedding")
@@ -109,9 +92,8 @@ class EmbeddingService:
         raise ValueError(f"Unsupported asset URL for embedding: {glyph.asset_url}")
 
     def embed_glyph(self, glyph: Glyph) -> np.ndarray:
-        image, _ = oriented_raster(self._asset_bytes(glyph))
-        with image:
-            return VisualGlyphEmbedder.embed_image(image)
+        image, _ = decode_display_raster(self._asset_bytes(glyph))
+        return VisualGlyphEmbedder.embed_image(image)
 
     def ensure_embedding(self, session: Session, glyph: Glyph) -> GlyphEmbedding:
         existing = session.scalar(

@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import hashlib
-import io
 from pathlib import Path
 
 import freetype
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
-from PIL import Image
+import numpy as np
+from app.utils import raster
 from app.domain import variation_pairs
 
 SCRIPT_TAGS = {"Han": "Hani", "Hiragana": "Hira", "Katakana": "Kana", "Hangul": "Hang", "Latin": "Latn"}
@@ -76,7 +76,7 @@ class FontShaper:
             slot = self.face.glyph
             bitmap = slot.bitmap
             if bitmap.width and bitmap.rows:
-                mask = Image.frombytes("L", (bitmap.width, bitmap.rows), bytes(bitmap.buffer), "raw", "L", abs(bitmap.pitch))
+                mask = np.frombuffer(bytes(bitmap.buffer), np.uint8).reshape(bitmap.rows, abs(bitmap.pitch))[:, :bitmap.width]
                 x = round((pen_x + position.x_offset) * factor) + slot.bitmap_left
                 y = -round((pen_y + position.y_offset) * factor) - slot.bitmap_top
                 tiles.append((mask, x, y))
@@ -86,25 +86,23 @@ class FontShaper:
             return None
         left = min(x for mask, x, y in tiles)
         top = min(y for mask, x, y in tiles)
-        right = max(x + mask.width for mask, x, y in tiles)
-        bottom = max(y + mask.height for mask, x, y in tiles)
+        right = max(x + mask.shape[1] for mask, x, y in tiles)
+        bottom = max(y + mask.shape[0] for mask, x, y in tiles)
         if max(right-left,bottom-top) > 16000 or (right-left)*(bottom-top) > 32_000_000:
             raise ValueError('Excessive composed glyph bounds')
-        ink = Image.new("L", (right-left, bottom-top))
+        ink = np.zeros((bottom - top, right - left), np.uint8)
         for mask, x, y in tiles:
-            # Marks are composited rather than replacing overlapping ink.
-            from PIL import ImageChops
-            area = ink.crop((x-left, y-top, x-left+mask.width, y-top+mask.height))
-            ink.paste(ImageChops.lighter(area, mask), (x-left, y-top))
-        fit = min(1, size * 0.88 / ink.width, size * 0.88 / ink.height)
+            area = ink[y-top:y-top+mask.shape[0], x-left:x-left+mask.shape[1]]
+            np.maximum(area, mask, out=area)
+        fit = min(1, size * 0.88 / max(ink.shape))
         if fit < 1:
-            ink = ink.resize((max(1, round(ink.width*fit)), max(1, round(ink.height*fit))), Image.Resampling.LANCZOS)
-        dx, dy = (size-ink.width)//2, (size-ink.height)//2
+            ink = raster.resize(ink, max(1, round(ink.shape[1]*fit)), max(1, round(ink.shape[0]*fit)))
+        dx, dy = (size-ink.shape[1])//2, (size-ink.shape[0])//2
         if options.get("locale", "") == "ja-JP" and text in "、。":
-            dx, dy = (round(size * 0.78)-ink.width//2, round(size * 0.22)-ink.height//2) if options.get("vertical") else (round(size*0.22)-ink.width//2, round(size*0.78)-ink.height//2)
-        image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        layer = Image.new("RGBA", ink.size, (23, 27, 26, 255))
-        image.paste(layer, (dx, dy), ink)
-        output = io.BytesIO()
-        image.save(output, format="PNG", optimize=True)
-        return output.getvalue(), metadata
+            dx, dy = (round(size * 0.78)-ink.shape[1]//2, round(size * 0.22)-ink.shape[0]//2) if options.get("vertical") else (round(size*0.22)-ink.shape[1]//2, round(size*0.78)-ink.shape[0]//2)
+        image = np.zeros((size, size, 4), np.uint8)
+        y, x = max(0, -dy), max(0, -dx)
+        target = image[max(0, dy):max(0, dy+ink.shape[0]), max(0, dx):max(0, dx+ink.shape[1])]
+        coverage = ink[y:y+target.shape[0], x:x+target.shape[1], None].astype(np.uint16)
+        target[:] = (coverage * np.array([23, 27, 26, 255], np.uint16) + 127) // 255
+        return raster.png(image), metadata

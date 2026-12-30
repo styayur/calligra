@@ -4,13 +4,13 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from hashlib import sha256
-from io import BytesIO
 import json
 from pathlib import Path
 from urllib.parse import quote
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from PIL import Image
+import numpy as np
+from visual_raster import raster
 
 from historical_packs import ROOT, make_glyph, write_pack
 from region12_catalogue import align, transcription
@@ -120,11 +120,9 @@ def occurrences(folder, cache, keys, audit):
                 if chinese and crowded(alpha):
                     counts["crowded_margin"] += 1
                     continue
-                image = Image.new("RGBA", (w, h))
-                image.putalpha(Image.fromarray(alpha))
-                data = BytesIO()
-                image.save(data, "PNG", compress_level=3)
-                png = data.getvalue()
+                image = np.zeros((h, w, 4), np.uint8)
+                image[..., 3] = alpha
+                png = raster.png(image)
                 image_hash = sha256(png).digest()
                 if image_hash in hashes:
                     counts["duplicate_png"] += 1

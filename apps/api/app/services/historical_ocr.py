@@ -8,7 +8,8 @@ from pathlib import Path
 from threading import Lock
 import unicodedata
 
-from PIL import Image, ImageOps, ImageStat
+import numpy as np
+from app.utils import raster
 import regex
 
 
@@ -84,24 +85,23 @@ def installed(root: Path) -> list[str]:
     return found
 
 
-def _normalize(image: Image.Image) -> Image.Image | None:
-    gray = image.convert("L")
-    low, high = gray.getextrema()
-    if high - low < 24 or min(gray.size) < 4:
+def _normalize(image):
+    gray = raster.gray(image)
+    if int(gray.max()) - int(gray.min()) < 24 or min(gray.shape) < 4:
         return None
-    # Contrast varies with aged paper. Estimate polarity relative to the crop's range.
-    gray = ImageOps.autocontrast(gray, cutoff=(1, 5))
-    if ImageStat.Stat(gray).median[0] < 128:
-        gray = ImageOps.invert(gray)
-    gray = gray.point(lambda x: min(255, int(x * 1.12)))
-    return ImageOps.expand(gray, border=max(1, round(max(image.size) * .06)), fill=255)
+    gray = raster.contrast(gray, (1, 5))
+    if np.partition(gray.ravel(), gray.size // 2)[gray.size // 2] < 128:
+        gray = 255 - gray
+    gray = np.minimum(np.arange(256) * 1.12, 255).astype(np.uint8)[gray]
+    return np.pad(gray, max(1, round(max(gray.shape) * .06)), constant_values=255)
 
 
-def _brush(image: Image.Image) -> Image.Image | None:
-    # Vermilion marks are close to paper in red. Use a steeper contrast
-    # curve for the remaining ink without changing the saved original.
-    gray = _normalize(image.convert("RGB").getchannel("R"))
-    return gray.point(lambda x: max(0, min(255, (x - 64) * 1.67))) if gray is not None else None
+def _brush(image):
+    # Separate vermilion marks from the ink using the red channel.
+    gray = _normalize(image[..., 0] if image.ndim == 3 else image)
+    if gray is None:
+        return None
+    return np.clip(np.rint((np.arange(256) - 64) * 1.67), 0, 255).astype(np.uint8)[gray]
 
 
 def _probability(logits):
@@ -111,7 +111,7 @@ def _probability(logits):
 
 def _hanmun(session, image, alphabet):
     import numpy as np
-    pixels = np.asarray(image.resize((64, 64)), dtype=np.float32)[None, None] / 127.5 - 1
+    pixels = np.asarray(raster.resize(image, 64, 64, kernel="cubic"), dtype=np.float32)[None, None] / 127.5 - 1
     kind, initial, medial, final, han = session.run(None, {"x": pixels})
     if kind.argmax() == 1:
         return alphabet["한자"][han.argmax()], min(_probability(kind), _probability(han))
@@ -124,11 +124,9 @@ def _koten(session, image, alphabet):
     """Adapt the vertical line recognizer to one isolated occurrence without surrounding text."""
     import numpy as np
     tiles = 8
-    line = Image.new("L", (image.width, image.height * tiles))
-    for i in range(tiles):
-        line.paste(image, (0, i * image.height))
-    strip = line.transpose(Image.Transpose.ROTATE_90).resize((384, 32)).convert("RGB")
-    pixels = np.asarray(strip, dtype=np.float32).transpose(2, 0, 1)[None] / 127.5 - 1
+    line = np.rot90(np.tile(image, (tiles, 1)))
+    strip = raster.resize(line, 384, 32, kernel="cubic")
+    pixels = np.broadcast_to(strip.astype(np.float32) / 127.5 - 1, (1, 3, 32, 384)).copy()
     logits = session.run(None, {"images": pixels})[0][0]
     decoded = []
     for position in logits:
@@ -146,10 +144,10 @@ def _koten(session, image, alphabet):
 
 def _paddle(session, image, alphabet):
     import numpy as np
-    width = min(320, max(1, round(48 * image.width / image.height)))
+    width = min(320, max(1, round(48 * image.shape[1] / image.shape[0])))
     pixels = np.zeros((1, 3, 48, 320), dtype=np.float32)
-    resized = image.convert("RGB").resize((width, 48))
-    pixels[0, :, :, :width] = np.asarray(resized, dtype=np.float32).transpose(2, 0, 1) / 127.5 - 1
+    resized = raster.resize(image, width, 48, kernel="cubic")
+    pixels[0, :, :, :width] = np.asarray(resized, dtype=np.float32) / 127.5 - 1
     sequence = session.run(None, {session.get_inputs()[0].name: pixels})[0][0]
     # CTC collapses only consecutive repeats, with class zero as the blank.
     previous = 0
@@ -168,7 +166,7 @@ def _suggestion(profile: Profile, text: str, score: float):
     return {"suggestion": text if accepted else None, "confidence": confidence}
 
 
-def recognize(images: Iterable[Image.Image], language: str, root: Path):
+def recognize(images: Iterable[np.ndarray], language: str, root: Path):
     profile = PROFILES[language]
     try:
         import onnxruntime as ort

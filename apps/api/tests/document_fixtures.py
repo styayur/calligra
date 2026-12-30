@@ -2,7 +2,8 @@
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from PIL import Image
+import numpy as np
+from app.utils import raster
 
 from app.services.document_typesetting import OFFICE, ODT_MIMETYPE, ODT_TEXT, STYLE, WORD
 
@@ -23,9 +24,7 @@ def package(entries):
 
 
 def pixel_image():
-    data = BytesIO()
-    Image.new("RGB", (6, 6), "#dd6600").save(data, format="PNG")
-    return data.getvalue()
+    return raster.png(np.full((6, 6, 3), (221, 102, 0), np.uint8))
 
 
 def docx():

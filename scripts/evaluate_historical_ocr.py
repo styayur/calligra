@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import zipfile
 
-from PIL import Image
+from visual_raster import raster
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/historical-page"
@@ -18,11 +18,11 @@ from app.services.extraction_ocr import recognize_glyphs
 
 
 def encode(image):
-    image = image.convert("RGBA")
-    image.thumbnail((384, 384))
-    stream = io.BytesIO()
-    image.save(stream, "PNG")
-    return base64.b64encode(stream.getvalue()).decode("ascii")
+    h, w = image.shape[:2]
+    if max(w, h) > 384:
+        scale = 384 / max(w, h)
+        image = raster.resize(image, max(1, round(w * scale)), max(1, round(h * scale)), kernel="cubic")
+    return base64.b64encode(raster.png(image)).decode("ascii")
 
 
 def page_samples(manifest, source=None):
@@ -31,17 +31,18 @@ def page_samples(manifest, source=None):
     with path.open("rb") as handle:
         if file_digest(handle, "sha256").hexdigest() != data["sha256"]:
             raise ValueError(f"Fixture checksum mismatch: {manifest.name}")
-    with Image.open(path) as page:
-        if page.size != tuple(data["fixture_dimensions"]):
-            raise ValueError("Fixture dimensions mismatch")
-        sx = page.width / data["source_dimensions"][0]
-        sy = page.height / data["source_dimensions"][1]
-        for label in data["labels"]:
-            x, y, w, h = label["source_bbox"]
-            box = round(x*sx), round(y*sy), round((x+w)*sx), round((y+h)*sy)
-            if not (0 <= box[0] < box[2] <= page.width and 0 <= box[1] < box[3] <= page.height):
-                raise ValueError("Invalid fixture bounds")
-            yield f"{manifest.name}:{x},{y}", label["text"], encode(page.crop(box))
+    page = raster.decode(path.read_bytes())
+    height, width = page.shape[:2]
+    if (width, height) != tuple(data["fixture_dimensions"]):
+        raise ValueError("Fixture dimensions mismatch")
+    sx = width / data["source_dimensions"][0]
+    sy = height / data["source_dimensions"][1]
+    for label in data["labels"]:
+        x, y, w, h = label["source_bbox"]
+        left, top, right, bottom = round(x*sx), round(y*sy), round((x+w)*sx), round((y+h)*sy)
+        if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+            raise ValueError("Invalid fixture bounds")
+        yield f"{manifest.name}:{x},{y}", label["text"], encode(page[top:bottom, left:right])
 
 
 def bundled_samples():
@@ -50,8 +51,7 @@ def bundled_samples():
         path = (public / row["asset"]["url"]).resolve()
         if not path.is_relative_to(public) or sha256(path.read_bytes()).hexdigest() != row["asset"]["checksum"]:
             raise ValueError("Bundled CODH crop mismatch")
-        with Image.open(path) as crop:
-            yield row["id"], row["character"], encode(crop)
+        yield row["id"], row["character"], encode(raster.decode(path.read_bytes()))
 
 
 def book_samples(archive, checksum):
@@ -69,7 +69,8 @@ def book_samples(archive, checksum):
             raise ValueError("Insufficient CODH samples")
         for key, row in population[:200]:
             name = f"{row['Unicode']}_{row['Image']}_X{int(row['X']):04d}_Y{int(row['Y']):04d}.jpg"
-            with source.open(f"{book}/characters/{row['Unicode']}/{name}") as raw, Image.open(raw) as crop:
+            with source.open(f"{book}/characters/{row['Unicode']}/{name}") as raw:
+                crop = raster.decode(raw.read(raster.MAX_ASSET_BYTES + 1), ("JPEG",))
                 yield key, chr(int(row["Unicode"][2:], 16)), encode(crop)
 
 

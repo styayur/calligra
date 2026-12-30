@@ -22,14 +22,13 @@ def main():
     if '--upgraded' in sys.argv:expected[b'upgrade-marker']=b'committed by python-lmdb 3.0.0'
     if '--rolled-back-version' in sys.argv:expected[b'old-version-marker']=b'committed after reopening in python-lmdb 2.3.0'
     if operation=='provider':
-        import io
         sys.path.insert(0,str(ROOT/'apps/api'))
-        from PIL import Image
+        from app.utils.raster import decode
         from app.providers.mccd import MCCDLmdbProvider
         provider=MCCDLmdbProvider(path,attribute_mode='four-task',dataset_name='Own synthetic LMDB compatibility fixture',license_name='CC0-1.0',license_url='https://creativecommons.org/publicdomain/zero/1.0/',rights={key:True for key in ['commercial_use','derivatives_allowed','redistribution_allowed','research_use']},maps={'character':{'23':'山'},'style':{'2':'合成书体'},'dynasty':{'4':'合成时代'},'calligrapher':{'7':'自有合成书写者'}})
         rows=list(provider.iter_records());assert len(rows)==1
         record=rows[0];assert record.character=='山' and record.style=='合成书体' and record.calligrapher=='自有合成书写者' and record.license=='CC0-1.0'
-        with Image.open(io.BytesIO(record.asset_bytes)) as image:assert image.size==(4,4)
+        assert decode(record.asset_bytes).shape == (4, 4, 4)
         print(json.dumps(dict(operation=operation,binding=lmdb.__version__,native_version=lmdb.version(),records=len(rows),synthetic_only=True,character=record.character)))
         sys.exit(0)
     readonly=operation=='read'
