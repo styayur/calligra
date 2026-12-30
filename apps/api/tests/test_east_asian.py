@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine, text
-from PIL import Image
+import numpy as np
+from app.utils import raster
 
 from app.database import Base, Database
 from app.domain import CharacterIdentity, RightsRecord, require_rights, unicode_script
@@ -70,7 +71,7 @@ def test_deterministic_harfbuzz_and_vertical_japanese():
         assert a and a == b
         assert a[1]['features']['vert'] == 1
         assert a[1]['direction'] == 'ttb'
-        assert Image.open(io.BytesIO(a[0])).getchannel('A').getbbox()
+        assert raster.bounds(raster.decode(a[0])[..., 3])
     horizontal = shaper.shape('「',locale='ja-JP')[1]
     vertical = shaper.shape('「',locale='ja-JP',vertical=True)[1]
     assert horizontal['font_glyph_ids'] != vertical['font_glyph_ids']
@@ -121,12 +122,12 @@ def test_codh_metadata_and_share_alike(tmp_path):
 
 
 def test_duplicate_unicode_and_same_image_variants(tmp_path):
-    png = io.BytesIO(); Image.new('RGBA',(32,32),'black').save(png,format='PNG')
+    png = raster.png(np.full((32, 32, 4), (0, 0, 0, 255), np.uint8))
     class Variants(DatasetProvider):
         name = 'test-variants'
         def iter_records(self):
             for locale,tradition,variant in [('ja-JP','Japanese','a'),('ja-JP','Japanese','b'),('zh-Hant','Chinese','a')]:
-                yield RawGlyphRecord(character='骨',dataset='same-source',asset_bytes=png.getvalue(),original_filename='ink.png',
+                yield RawGlyphRecord(character='骨',dataset='same-source',asset_bytes=png,original_filename='ink.png',
                                      identity={'text':'骨','locale':locale},culture={'locale':locale,'writing_tradition':tradition,'script':'Han'},variant={'id':variant,'type':'regional'})
     database = Database(f'sqlite:///{(tmp_path/"variants.db").as_posix()}'); database.create_schema()
     importer = GlyphImporter(AssetStore(tmp_path/'assets'),database)
@@ -167,11 +168,11 @@ def test_reject_tampered_historical_manifest(tmp_path):
 
 
 def test_api_rejects_nd_adaptation_and_excludes_nc(client):
-    png=io.BytesIO(); Image.new('RGBA',(32,32),'black').save(png,format='PNG')
+    png = raster.png(np.full((32, 32, 4), (0, 0, 0, 255), np.uint8))
     class Restricted(DatasetProvider):
         name='restricted-test'
         def iter_records(self):
-            yield RawGlyphRecord(character='あ',dataset='Restricted',asset_bytes=png.getvalue(),original_filename='crop.png',
+            yield RawGlyphRecord(character='あ',dataset='Restricted',asset_bytes=png,original_filename='crop.png',
                                  culture={'writing_tradition':'Japanese','script':'Hiragana'},license='CC-BY-NC-ND-4.0',
                                  rights={'commercial_use':False,'derivatives_allowed':False,'redistribution_allowed':False})
     settings=client.app.state.settings

@@ -2,10 +2,10 @@
 import base64
 from hashlib import sha256
 from importlib.util import find_spec
-from io import BytesIO
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+from app.utils import raster
 import regex
 
 from app.services import historical_ocr
@@ -36,17 +36,13 @@ def available_models(root: Path | None) -> list[str]:
     return present
 
 
-def decode_crop(encoded: str) -> Image.Image:
+def decode_crop(encoded: str) -> np.ndarray:
     if len(encoded) > 600_000:
         raise ValueError("OCR crop bytes exceed the supported limit")
     payload = base64.b64decode(encoded, validate=True)
-    with Image.open(BytesIO(payload), formats=["PNG"]) as source:
-        if max(source.size) > 384:
-            raise ValueError("OCR crops cannot exceed 384 pixels per side")
-        alpha = source.convert("RGBA")
-    canvas = Image.new("RGB", alpha.size, "white")
-    canvas.paste(alpha, mask=alpha.getchannel("A"))
-    return canvas
+    pixels = raster.decode(payload, ("PNG",), limit=384).astype(np.uint16)
+    alpha = pixels[:, :, 3:]
+    return ((pixels[:, :, :3] * alpha + 255 * (255 - alpha) + 127) // 255).astype(np.uint8)
 
 
 def recognize_glyphs(images: list[str], language: str, model_root: Path):
@@ -67,7 +63,9 @@ def recognize_glyphs(images: list[str], language: str, model_root: Path):
     try:
         with PyTessBaseAPI(path=str(model_root), lang=language, psm=PSM.SINGLE_CHAR, oem=OEM.LSTM_ONLY) as engine:
             for encoded in images:
-                engine.SetImage(decode_crop(encoded))
+                crop = decode_crop(encoded)
+                height, width, _ = crop.shape
+                engine.SetImageBytes(crop.tobytes(), width, height, 3, width * 3)
                 engine.SetSourceResolution(300)
                 text = engine.GetUTF8Text().strip()
                 score = engine.MeanTextConf()

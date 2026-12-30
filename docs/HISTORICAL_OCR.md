@@ -1,5 +1,8 @@
 # Historical extraction and OCR evaluation
 
+Source builds now use libvips and NumPy for crop preparation. The results below describe the original runs. Interpolation can change confidence scores. For comparisons, retain the original crop bytes, model digests and thresholds.
+
+
 Use the original scan, choose a text region and review each crop against the original before confirming a transcription. Regular inscription panels can be divided into rows and columns. For connected kana, use one region and confirm the full sequence. The personal library retains the scan digest, pixel coordinates, processing settings and transcription. The projection and guided grid tools produce unlabelled suggestions. Choose Original to preserve the crop pixels, or preview the mask before using it.
 
 ## Optional historical suggestions in development

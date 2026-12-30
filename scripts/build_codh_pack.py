@@ -3,18 +3,18 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import zipfile
 from collections import Counter
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
-from PIL import Image
+import numpy as np
 
 from historical_packs import ROOT, make_glyph, write_pack
 from app.providers.codh import CODHKuzushijiProvider, CODH_ATTRIBUTION, CODH_LICENSE, CODH_URL
 from app.utils.image_meta import sha256_file
+from app.utils import raster
 
 # Published work titles and occurrence counts from https://codh.rois.ac.jp/char-shape/book/.
 # Digests measured from the official ZIPs. No publisher signature is implied.
@@ -36,14 +36,14 @@ def archive_url(book: str) -> str:
 
 def ink_mask(raw: bytes, expected: tuple[int, int]):
     """Map grayscale to transparency using robust paper and dark-ink estimates."""
-    with Image.open(io.BytesIO(raw), formats=["JPEG"]) as image:
-        if image.size != expected:
-            return None, "dimensions"
-        if min(image.size) < 12:
-            return None, "small"
-        gray = image.convert("L")
-    histogram = gray.histogram()
-    total = gray.width * gray.height
+    image = raster.decode(raw, ("JPEG",))
+    if image.shape[1::-1] != expected:
+        return None, "dimensions"
+    if min(expected) < 12:
+        return None, "small"
+    gray = raster.gray(image)
+    histogram = np.bincount(gray.ravel(), minlength=256).tolist()
+    total = gray.size
 
     def percentile(percent):
         cumulative = 0
@@ -62,22 +62,19 @@ def ink_mask(raw: bytes, expected: tuple[int, int]):
     # Reserve the brightest tenth of the contrast range for paper texture.
     white = paper - contrast // 10
     lut = [max(0, min(255, round((white - v) * 255 / (white - black)))) for v in range(256)]
-    ink = Image.new("LA", gray.size, (23, 0))
-    ink.putalpha(gray.point(lut))
-    buffer = io.BytesIO()
-    ink.save(buffer, "PNG")
-    return buffer.getvalue(), {"contrast": contrast, "ink_fraction": round(dark / total, 4)}
+    ink = np.full((*gray.shape, 2), 23, np.uint8)
+    ink[..., 1] = np.array(lut, np.uint8)[gray]
+    return raster.png(ink), {"contrast": contrast, "ink_fraction": round(dark / total, 4)}
 
 
 def page_metadata(archive: zipfile.ZipFile, book: str, page: str) -> dict:
     member = f"{book}/images/{page}.jpg"
     data = archive.read(member)
-    with Image.open(io.BytesIO(data), formats=["JPEG"]) as image:
-        if max(image.size) > 8192 or image.width * image.height > 16_000_000 or len(data) > 16 * 1024**2:
-            raise ValueError("Excessive corrected page dimensions")
-        image.load()
-        return dict(page_member=member, page_size=list(image.size),
-                    page_sha256=hashlib.sha256(data).hexdigest())
+    if len(data) > 16 * 1024**2:
+        raise ValueError("Excessive corrected page dimensions")
+    image = raster.decode(data, ("JPEG",), limit=8192, pixels=16_000_000)
+    return dict(page_member=member, page_size=list(image.shape[1::-1]),
+                page_sha256=hashlib.sha256(data).hexdigest())
 
 
 def build(cache: Path, output: Path, books: list[str], characters: str | None = None) -> dict:

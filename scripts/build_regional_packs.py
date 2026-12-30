@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import argparse
 from hashlib import sha256
-from io import BytesIO
 import json
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from PIL import Image, ImageFilter, ImageOps
+import numpy as np
+import pyvips
 
 from historical_packs import ROOT, make_glyph, write_pack
 from app.domain import unicode_script
+from app.utils import raster
 from app.providers.base import RawGlyphRecord
 
 PAGES = {
@@ -23,7 +24,7 @@ PAGES = {
 FIXTURES = ROOT / "tests/fixtures/historical-page"
 
 
-def page(key: str, fetch: bool) -> tuple[dict, Image.Image]:
+def page(key: str, fetch: bool) -> tuple[dict, np.ndarray]:
     meta = json.loads((FIXTURES / f"{key}-manifest.json").read_text(encoding="utf-8"))
     path = (FIXTURES if key == "wang-epitaph" else ROOT / "work") / meta["image"]
     if fetch and not path.exists():
@@ -38,39 +39,36 @@ def page(key: str, fetch: bool) -> tuple[dict, Image.Image]:
     data = path.read_bytes()
     if sha256(data).hexdigest() != meta["sha256"]:
         raise ValueError(f"Page checksum mismatch for {key}")
-    with Image.open(BytesIO(data), formats=["JPEG"]) as scan:
-        if list(scan.size) != meta["source_dimensions"]:
-            raise ValueError("Page dimensions changed")
-        return meta, scan.convert("RGB")
+    scan = raster.decode(data, ("JPEG",), expected=tuple(meta["source_dimensions"]))
+    return meta, scan[..., :3]
 
 
-def records(key: str, meta: dict, scan: Image.Image):
+def records(key: str, meta: dict, scan: np.ndarray):
     work, material, style = PAGES[key]
     for label in meta["labels"]:
         text = label["text"]
         x, y, w, h = label["source_bbox"]
-        if min(x, y) < 0 or min(w, h) <= 0 or x + w > scan.width or y + h > scan.height:
+        if min(x, y) < 0 or min(w, h) <= 0 or x + w > scan.shape[1] or y + h > scan.shape[0]:
             raise ValueError("Invalid page coordinates")
-        crop = scan.crop((x, y, x + w, y + h))
+        crop = scan[y:y+h, x:x+w]
         # Preserve native resolution. On the darkened letter the red channel
         # separates dark ink from paper and vermilion seals.
-        channel = crop.getchannel("R") if key == "snow" else crop.convert("L")
-        mask = ImageOps.autocontrast(channel, cutoff=(2, 15))
+        channel = crop[..., 0] if key == "snow" else raster.gray(crop)
+        mask = raster.contrast(channel, cutoff=(2, 15))
         if material != "rubbing":
-            mask = ImageOps.invert(mask)
+            mask = 255 - mask
         if key == "snow":
             # The paper is mottled and roughly 50 red levels above the darkest ink.
             # Smooth isolated specks while retaining the unsmoothed stroke edges.
-            mask = Image.blend(mask, mask.filter(ImageFilter.MedianFilter(3)), 0.55)
-            mask = mask.point(lambda v: max(0, min(255, (v - 114) * 2.4)))
+            smooth = pyvips.Image.new_from_array(mask).median(3).numpy()
+            mask = (.45 * mask + .55 * smooth).astype(np.uint8)
+            mask = np.clip(np.rint((np.arange(256) - 114) * 2.4), 0, 255).astype(np.uint8)[mask]
         else:
-            mask = mask.point(lambda v: max(0, min(255, (v - 58) * 1.4)))
-        if mask.getextrema() != (0, 255):
+            mask = np.clip(np.rint((np.arange(256) - 58) * 1.4), 0, 255).astype(np.uint8)[mask]
+        if (mask.min(), mask.max()) != (0, 255):
             raise ValueError("No usable contrast")
-        result = Image.new("RGBA", mask.size)
-        result.putalpha(mask)
-        output = BytesIO()
-        result.save(output, format="PNG")
+        result = np.zeros((*mask.shape, 4), np.uint8)
+        result[..., 3] = mask
         record = RawGlyphRecord(
             character=text, dataset=work, work=work, style=style, calligrapher=meta.get("calligrapher"),
             source_uri=meta["record_uri"], license=meta["license"], license_url=meta["license_uri"],
@@ -87,7 +85,7 @@ def records(key: str, meta: dict, scan: Image.Image):
         changes = "Page crop and contrast-adjusted black ink mask"
         if key == "snow":
             changes += ", red-channel separation and partial median filtering"
-        yield make_glyph(record, png=output.getvalue(), changes=changes)
+        yield make_glyph(record, png=raster.png(result), changes=changes)
 
 
 def main():
@@ -98,14 +96,14 @@ def main():
     args = parser.parse_args()
     for key in args.page or PAGES:
         meta, image = page(key, args.fetch)
-        if image.width * image.height > 16_000_000:
+        if image.shape[1] * image.shape[0] > 16_000_000:
             # Retain source-space annotations and native crop pixels. Provide a
             # separate, verified page overview within the existing browser limit.
             locator = args.output / f"{key}-locator.png"
             locator.parent.mkdir(parents=True, exist_ok=True)
             with locator.open("xb") as output:
-                image.resize((image.width // 2, image.height // 2), Image.Resampling.LANCZOS).save(output, "PNG")
-            meta["locator"] = {"page_member": locator.name, "page_size": list(image.size),
+                output.write(raster.png(raster.resize(image, image.shape[1] // 2, image.shape[0] // 2)))
+            meta["locator"] = {"page_member": locator.name, "page_size": list(image.shape[1::-1]),
                                "locator_sha256": sha256(locator.read_bytes()).hexdigest()}
         index = write_pack(args.output / key, records(key, meta, image), pack_id="study-" + key,
                            name=PAGES[key][0], source=meta["record_uri"], version="1")
