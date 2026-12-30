@@ -1,12 +1,13 @@
 """Measure OCR coverage and corrections on synthetic controls and the bundled CODH sample."""
 import argparse
 from base64 import b64encode
-from io import BytesIO
 import json
 from pathlib import Path
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from visual_raster import raster
+from app.services.font_shaper import FontShaper
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps/api"))
@@ -14,16 +15,19 @@ from app.services.extraction_ocr import recognize_glyphs
 
 
 def encode(image):
-    image = image.convert("RGBA")
-    bounds = image.getbbox()
+    bounds = raster.bounds(image[..., 3])
     if bounds:
-        image = image.crop(bounds)
-    image.thumbnail((344, 344))
-    padded = Image.new("RGB", (image.width + 40, image.height + 40), "white")
-    padded.paste(image, (20, 20), image.getchannel("A"))
-    output = BytesIO()
-    padded.save(output, format="PNG")
-    return b64encode(output.getvalue()).decode()
+        x, y, right, bottom = bounds
+        image = image[y:bottom, x:right]
+    h, w = image.shape[:2]
+    if max(h, w) > 344:
+        scale = 344 / max(h, w)
+        image = raster.resize(image, max(1, round(w * scale)), max(1, round(h * scale)), kernel="cubic")
+    pixels = image.astype(np.uint16)
+    alpha = pixels[..., 3:]
+    rgb = ((pixels[..., :3] * alpha + 255 * (255 - alpha) + 127) // 255).astype(np.uint8)
+    padded = np.pad(rgb, ((20, 20), (20, 20), (0, 0)), constant_values=255)
+    return b64encode(raster.png(padded)).decode()
 
 
 def metrics(expected, receipt):
@@ -46,11 +50,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     def printed(text, font_path, model):
-        font = ImageFont.truetype(font_path, 150)
+        font = FontShaper(font_path)
         crops = []
         for character in text:
-            image = Image.new("RGBA", (224, 224))
-            ImageDraw.Draw(image).text((112, 112), character, fill="black", font=font, anchor="mm")
+            rendered = font.render(character, size=183)
+            if rendered is None:
+                raise ValueError(f"Missing control glyph: {character}")
+            image = raster.decode(rendered[0])
+            image[..., :3] = 0
             crops.append(encode(image))
         return metrics(text, recognize_glyphs(crops, model, args.tessdata))
 
@@ -60,10 +67,10 @@ def main():
     rows = json.loads((public / "japanese/glyphs.json").read_text(encoding="utf-8"))
     crops = []
     for row in rows:
-        with Image.open(public / row["asset"]["url"]) as source:
-            glyph = source.convert("RGBA")
-        ratio = min(4, 344 / max(glyph.size))
-        crops.append(encode(glyph.resize(tuple(round(length * ratio) for length in glyph.size))))
+        glyph = raster.decode((public / row["asset"]["url"]).read_bytes())
+        h, w = glyph.shape[:2]
+        ratio = min(4, 344 / max(h, w))
+        crops.append(encode(raster.resize(glyph, round(w * ratio), round(h * ratio))))
     historical = metrics([row["character"] for row in rows], recognize_glyphs(crops, "jpn", args.tessdata))
     historical["source"] = "CODH Kuzushiji / NIJL, DOI 10.20676/00000340, CC BY-SA 4.0"
     receipt = {"synthetic_chinese": modern, "historical_codh": historical}
@@ -72,13 +79,13 @@ def main():
 
     root = ROOT / "tests/fixtures/historical-page"
     holdout = json.loads((root / "diguchi-holdout-manifest.json").read_text(encoding="utf-8"))
-    source = Image.open(root / holdout["image"])
-    scale_x = source.width / holdout["source_dimensions"][0]
-    scale_y = source.height / holdout["source_dimensions"][1]
+    source = raster.decode((root / holdout["image"]).read_bytes())
+    scale_x = source.shape[1] / holdout["source_dimensions"][0]
+    scale_y = source.shape[0] / holdout["source_dimensions"][1]
     crops = []
     for item in holdout["labels"]:
         x, y, w, h = item["source_bbox"]
-        crop = source.crop((round(x * scale_x), round(y * scale_y), round((x+w) * scale_x), round((y+h) * scale_y)))
+        crop = source[round(y * scale_y):round((y+h)*scale_y), round(x * scale_x):round((x+w)*scale_x)]
         crops.append(encode(crop))
     receipt["holdout_page_reviewed_crops"] = metrics(
         [item["text"] for item in holdout["labels"]], recognize_glyphs(crops, "jpn", args.tessdata))

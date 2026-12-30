@@ -2,13 +2,13 @@
 import argparse
 from base64 import b64decode
 from hashlib import sha256
-from io import BytesIO
 import json
 from pathlib import Path
 from time import monotonic
 from urllib.request import urlopen
 
-from PIL import Image, ImageChops
+from visual_raster import raster
+import numpy as np
 from playwright.sync_api import expect, sync_playwright
 from pypdf import PdfReader
 from pypdfium2 import PdfDocument
@@ -32,7 +32,7 @@ def check_native_pdf(path):
 
 
 def ink_bounds(image):
-    return image.convert("L").point(lambda value: 255 if value < 100 else 0).getbbox()
+    return raster.bounds(raster.gray(image) < 100)
 
 
 def compose(page, text):
@@ -55,12 +55,12 @@ def exercise(page, url, out):
         for icon in json.load(manifest)["icons"]:
             with urlopen(url + icon["src"], timeout=10) as response:
                 raw = response.read()
-            bitmap = Image.open(BytesIO(raw)).convert("RGBA")
+            bitmap = raster.decode(raw)
             width, height = map(int, icon["sizes"].split("x"))
-            assert bitmap.size == (width, height)
-            mark = bitmap.crop((width // 4, height // 4, width * 3 // 4, height * 3 // 4))
+            assert bitmap.shape[:2] == (height, width)
+            mark = bitmap[height//4:height*3//4, width//4:width*3//4]
             assert any(pixel[1] > pixel[0] and pixel[1] > pixel[2] and pixel[3] > 240
-                       for pixel in mark.get_flattened_data())
+                       for pixel in mark.reshape(-1, 4))
             icon_receipts[icon["sizes"]] = sha256(raw).hexdigest()
     assert set(icon_receipts) == {"192x192", "512x512"}
     composer = page.locator(".composer")
@@ -105,11 +105,11 @@ def exercise(page, url, out):
     assert any("CC-BY-SA" in name for name in reader.attachments)
     layout = json.loads(reader.attachments["calligra-layout.json"][0])
     assert layout["minimumDpi"] > 0 and layout["vector"] == 3 and layout["raster"] == 1
-    rendered = PdfDocument(artwork)[0].render(scale=2).to_pil().convert("RGB")
-    assert ImageChops.invert(rendered).getbbox() and ink_bounds(rendered)
+    rendered = PdfDocument(artwork)[0].render(scale=2, rev_byteorder=True).to_numpy().copy()
+    assert np.any(rendered[..., :3] != 255) and ink_bounds(rendered)
     with urlopen(url + asset["url"].removeprefix("./"), timeout=10) as response:
-        original = Image.open(response).convert("RGBA")
-        assert images[0]["/SMask"].get_object().get_data() == original.getchannel("A").tobytes()
+        original = raster.decode(response.read())
+        assert images[0]["/SMask"].get_object().get_data() == original[..., 3].tobytes()
     operations = pdf_page.get_contents().operations
     transformations = [tuple(float(v) for v in operands) for operands, operator in operations if operator == b"cm"]
     assert any(row[4:] == (135, 150) for row in transformations)
@@ -146,8 +146,8 @@ def exercise(page, url, out):
     assert all(pdf_objects(item, "/Form") and not pdf_objects(item, "/Image") for item in scroll.pages)
     assert all("attribution.json" in item.attachments for item in (reader, scroll))
     png = roll.locator(".roll-page canvas").first.evaluate("(canvas) => canvas.toDataURL()")
-    preview = ink_bounds(Image.open(BytesIO(b64decode(png.split(",", 1)[1]))))
-    exported = PdfDocument(roll_path)[0].render(scale=1 / .75).to_pil()
+    preview = ink_bounds(raster.decode(b64decode(png.split(",", 1)[1])))
+    exported = PdfDocument(roll_path)[0].render(scale=1 / .75, rev_byteorder=True).to_numpy().copy()
     pdf_bounds = ink_bounds(exported)
     assert preview and pdf_bounds and all(abs(a - b) < 15 for a, b in zip(preview, pdf_bounds)), (preview, pdf_bounds)
 

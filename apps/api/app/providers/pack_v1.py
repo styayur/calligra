@@ -5,11 +5,10 @@ import base64
 import json
 import re
 from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
 from typing import Iterable, Iterator, Literal, Protocol
 
-from PIL import Image
+from app.utils.raster import decode
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_validator
 import regex
 
@@ -77,10 +76,11 @@ class PackV1(BaseModel):
             data = base64.b64decode(a.url[len(PNG_PREFIX):], validate=True)
             if len(data) > 16 * 1024 * 1024 or sha256(data).hexdigest() != a.checksum:
                 raise ValueError("PNG size or digest mismatch")
-            with Image.open(BytesIO(data), formats=["PNG"]) as image:
-                if image.size != (a.width, a.height) or image.is_animated:
-                    raise ValueError("Expected a still image matching the declared dimensions")
-                image.load()
+            try:
+                decode(data, ("PNG",), limit=8192, pixels=16_000_000,
+                       expected=(a.width, a.height), still=True)
+            except OSError as exc:
+                raise ValueError("Expected a still PNG") from exc
         return self
 
 
