@@ -5,7 +5,7 @@ const {createRequire}=require('node:module');
 const root=path.resolve(__dirname,'..'),web=createRequire(path.join(root,'apps/web/package.json'));
 const rimrafEntry=web.resolve('rimraf'),consumer=createRequire(rimrafEntry);
 const {glob,globSync}=consumer('glob');
-assert.equal(consumer('glob/package.json').version,'14.0.6');
+assert.equal(consumer('glob/package.json').version,'15.0.21');
 const work=path.join(root,'work');fs.mkdirSync(work,{recursive:true});
 const fixture=fs.mkdtempSync(path.join(work,'glob-abort-'));
 for(const file of ['root.txt','keep.md','dir/deep/leaf.txt']){
@@ -24,7 +24,7 @@ for(const file of ['root.txt','keep.md','dir/deep/leaf.txt']){
   assert.equal(fs.existsSync(path.join(fixture,'root.txt')),false);
   assert.equal(fs.existsSync(path.join(fixture,'dir/deep/leaf.txt')),true);
   assert.equal(fs.existsSync(path.join(fixture,'keep.md')),true);
-  console.log('PASS: actual rimraf glob14 positive recursion, immediate cancellation without extra traversal, confined glob deletion and preserved synthetic siblings');
+  console.log('PASS: actual rimraf glob15 positive recursion, immediate cancellation without extra traversal, confined glob deletion and preserved synthetic siblings');
  }finally{
   assert.ok(path.resolve(fixture).startsWith(path.resolve(work)+path.sep));
   fs.rmSync(fixture,{recursive:true});

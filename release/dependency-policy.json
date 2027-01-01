@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "reviewed": "2026-11-03",
+  "reviewed": "2027-01-01",
   "maximum_vulnerabilities": 0,
   "exceptions": [],
-  "justification": "The full and production web trees must both pass npm audit with zero advisories. The retired Electron build used separately audited dependency pins preserved in the v0.8.1 release. Capacitor/rimraf retains patched glob 14.0.6, covering GHSA-qxr8-q827-836c, and its cancellation regression test."
+  "justification": "The full and production web trees must both pass npm audit with zero advisories. The retired Electron build used separately audited dependency pins preserved in the v0.8.1 release. Capacitor/rimraf uses glob 15.0.21 to address the absolute ignore and traversal advisories. The regression test checks cancellation, recursive matches and removal of matching files only."
 }
