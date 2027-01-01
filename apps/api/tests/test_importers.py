@@ -146,3 +146,17 @@ def test_font_manifest_noncommercial_filter(tmp_path: Path) -> None:
     assert len(records) == 1
     assert records[0].rights["commercial_use"] is False
     assert records[0].provenance_type == "font"
+
+
+@pytest.mark.parametrize("mode", ["style", "dynasty", "calligrapher"])
+def test_attribute_only_subset_explains_character_requirement(tmp_path: Path, mode: str) -> None:
+    path = tmp_path / "attribute"
+    env = lmdb.open(str(path), map_size=8 * 1024 * 1024)
+    with env.begin(write=True) as txn:
+        txn.put(b"num-samples", b"1")
+        txn.put(b"image-000000001", _png_bytes())
+        txn.put(b"label-000000001", b"example")
+    env.close()
+    provider = MCCDLmdbProvider(path, attribute_mode=mode)
+    with pytest.raises(ValueError, match="four-task or character mode.*--maps"):
+        list(provider.iter_records())

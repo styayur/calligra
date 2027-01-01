@@ -1,4 +1,5 @@
 {
+  "characters": "山水",
   "fonts": [
     {
       "id": "user-provided-noncommercial-kai",
@@ -7,7 +8,7 @@
       "designer": "Replace with font designer",
       "style": "楷书",
       "dataset": "User-provided non-commercial fonts",
-      "path": "../licensed/YourFont.ttf",
+      "path": "licensed/YourFont.ttf",
       "license": "Replace with the exact license name",
       "license_url": "https://example.invalid/license",
       "rights": {
