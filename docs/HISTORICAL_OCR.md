@@ -7,14 +7,14 @@ Use the original scan, choose a text region and review each crop against the ori
 
 ## Optional historical suggestions in development
 
-The development Companion can read single-character crops from the original image using CPU inference. The v0.11.0 release supports the modern print route. Neither build includes recognition weights.
+The local Companion uses CPU inference for single-character crops. The v0.11.0 release supported the modern print route. Use the [0.12.0 source](../release/RELEASE_NOTES_0.12.0.md) for the historical profiles below. Install the weights separately.
 
 From the repository root, using Python 3.12, install the optional runtime and download the desired profiles once. Omit profiles you do not need. Keep the downloaded licences, training-source credits and model files together for local use.
 
 ```sh
 python -m pip install -r apps/api/requirements-companion.txt -r apps/api/requirements-historical-ocr.txt
 python scripts/fetch_historical_ocr.py --models work/ocr-models koten_ja hanmun_ko ppocr_zh ppv5_srv_zh
-python apps/api/launch_companion.py --ocr-model-dir work/ocr-models --origin http://127.0.0.1:5178
+python -I apps/api/launch_companion.py --ocr-model-dir work/ocr-models --origin http://127.0.0.1:5178
 ```
 
 Use the exact origin serving your [local Web build](PWA_COMPANION.md). In Materials, open a scan, select the writing tradition, mark one glyph per crop and open the recognition controls. Enter the local connection code and select the historical material type. Each run skips labelled boxes and connected kana. Review the suggested text alongside the original. Accept, correct or type it, then move to the next unreviewed glyph. Only confirmed text is saved. A saved recognition record retains the engine, model and alphabet digests, original suggestion, score and whether the confirmed transcription differs. A null suggestion requires manual entry. Changing a crop discards its prediction.
@@ -107,7 +107,7 @@ Exact coverage was **54.7%** of the selected crops. Of 432 suggestions, 388 matc
 
 These are development measurements on known boxes. They provide no estimate of automatic page localization or independently held-out accuracy. The Chinese and Korean labels are provisional visual readings from selected pages. The [NDL OCR research report](https://lab.ndl.go.jp/data_set/r4_koten/) describes using CODH crops to construct training data. Training overlap for the evaluated weights cannot be ruled out for any route. The three 200-crop samples were fixed by sorting the official coordinate rows by SHA-256 of UTF-8 `Image:X:Y:Char ID` and taking the first 200 per book, without quality filtering. The sample mix heavily favors Japanese material.
 
-To reproduce, use the local source images prepared by `python scripts/build_regional_packs.py --fetch` and the three [pinned CODH archives](DATA_SOURCES.md). Install the API dependencies in addition to the optional runtime. The output includes source locations and all per-glyph decisions. Additional Chinese fixtures may be supplied by repeating `--chinese MANIFEST IMAGE` using the same manifest fields as 快雪時晴帖.
+To reproduce, use the local source images prepared by `python scripts/build_regional_packs.py --fetch` and the [original three CODH archives](CORPUS.md#original-three-book-baseline). Install the API dependencies in addition to the optional runtime. The output includes source locations and all per-glyph decisions. Additional Chinese fixtures may be supplied by repeating `--chinese MANIFEST IMAGE` using the same manifest fields as 快雪時晴帖.
 
 ```sh
 python -m pip install -r apps/api/requirements.txt

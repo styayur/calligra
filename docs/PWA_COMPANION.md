@@ -54,6 +54,6 @@ Use `--port 8766` if the default port is occupied. Office-document PDF needs the
 
 ## Local document processing
 
-The browser reads the selected files and previews the selected font with FontFace. Both formats package their content as ZIP/XML, so a small browser-only converter could handle a constrained subset. A safe implementation would need the same archive expansion and XML limits, style inheritance, font coverage and unchanged-part checks as the Companion. v0.11.0 keeps DOCX/ODT rewriting and validation in the local service.
+The browser reads the selected files and previews the selected font with FontFace. The local Companion validates and rewrites DOCX and ODT packages. It checks archive expansion, XML limits, inherited styles and font coverage, then verifies that unrelated parts stayed intact.
 
-The output refers to the chosen family by name. Install that font where you open the file. Bundled families can be downloaded with their licences from the analysis panel. Complex paragraphs are reported and preserved. Pagination is recalculated by the office application. Body-only filtering requires the v0.11.0 service. The PWA shows the connection controls and cannot start system processes.
+The output refers to the chosen family by name. Install that font where you open the file. Bundled families can be downloaded with their licences from the analysis panel. Complex paragraphs are reported and preserved. Pagination is recalculated by the office application. For body-only filtering, connect a Companion that reports the `document_body_scope` capability. Use the service from the same release as the app. The PWA shows the connection controls and cannot start system processes.

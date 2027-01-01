@@ -16,6 +16,8 @@ python -m app.cli import-pack-v1 --rights-confirmed ../../work/tutorial/wang-epi
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+Wait for Uvicorn to report that startup is complete. On the first run the server may spend time preparing bundled glyphs and indexing the local store. In a second terminal, open the repository root for the examples below.
+
 The CLI accepts one or more explicit chunk paths. Keep the index and licence adjacent for verification. The example uses the default local SQLite store. For an isolated run, use the same absolute database and asset paths in the CLI options `--db-url`, `--assets-dir` and the server environment `CALLISTUDIO_DATABASE_URL`, `CALLISTUDIO_ASSETS_DIR`. Stop the server before importing into its database. No startup downloads are required. Do not expose this service to the Internet. The editor's personal library is a separate browser store. The narrower authenticated OCR and document Companion has its [own setup](PWA_COMPANION.md).
 
 ### Tools for scripts and agents
@@ -114,7 +116,7 @@ python -m app.cli import-pack-v1 --rights-confirmed ../../work/lanting-example
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-In a fresh store the first pass imports 97 records with 73 labels. A repeat skips 97. Use these tool calls from the repository root, replacing the detail ID with an actual returned item ID. Expect 15 occurrences of 之 and a four-glyph project containing embedded PNGs.
+In a fresh store the first pass imports 97 records with 73 labels. A repeat skips 97. Leave the server running. Use these tool calls from a second terminal at the repository root, replacing the detail ID with an actual returned item ID. Expect 15 occurrences of 之 and a four-glyph project containing embedded PNGs.
 
 ```jsonl
 {"tool":"search_glyphs_v1","arguments":{"character":"之","dataset":"蘭亭序（神龍本，古摹本）","limit":5}}

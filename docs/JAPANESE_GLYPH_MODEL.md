@@ -30,7 +30,7 @@ Japanese path: exact Unicode sequence → script/language → HarfBuzz `locl` an
 
 Yuji remains the primary modern Japanese calligraphy source. Klee One adds independent handwriting candidates. A renamed, OFL-licensed Source Han Serif JP subset covers the reviewed characters missing from both; its `coverage-fallback` role ranks below those visual sources and is still Japanese / `ja-JP` in strict mode. CODH historical crops remain a separate `original` source category. [Pinned coverage results and reproduction](JAPANESE_COVERAGE.md).
 
-Rasterization is repeatable within each tested engine; Canvas and FreeType antialiasing are not promised to be byte-identical across platforms. Glyph-cell layout supports mixed kanji/kana, Japanese punctuation anchoring and font vertical alternates. Connected kana across cells, kinsoku line breaking, tate-chū-yoko, complete UAX #50 mixed Latin orientation and arbitrary IVS coverage are not implemented. Unsupported glyphs remain missing; do not synthesize an allegedly authentic shape.
+Rasterization is repeatable within each tested engine; Canvas and FreeType antialiasing are not promised to be byte-identical across platforms. Glyph-cell layout supports mixed kanji/kana, Japanese punctuation anchoring and font vertical alternates. The [text planner](TYPESETTING_ENGINE.md) applies Unicode line breaks with additional restrictions for small kana. It uses Unicode vertical orientation and supports manual and automatic tate-chū-yoko. Long unbreakable runs may overflow. Variation sequences require an exact mapping in the selected font. Connected kana across cells remain unsupported. Leave missing glyphs visible and identify any reconstruction separately.
 
 ## Provenance and rights
 

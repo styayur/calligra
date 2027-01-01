@@ -1,23 +1,23 @@
 # Asset and data policy
 
-Calligraphy Studio keeps source assets for reproducibility while excluding runtime and generated data.
+Calligra keeps source assets for reproducibility while excluding runtime and generated data.
 
 ## East Asian tiers (schema 2)
 
 `samples/asset-manifest.json` is the canonical asset pack list and release version. All platform builds use `apps/web/public/fonts/asset-manifest.json`, which records its SHA-256. Run `python scripts/validate_assets.py` before packaging.
 
-- **Core:** original Chinese fonts plus five redistributable Yuji fonts. Japanese TTF originals live in `samples/fonts/japanese/yuji/`; lossless gzip runtime copies are generated, checksummed and lazily loaded from `apps/web/public/fonts/`.
+- **Core:** 13 fonts across the [Chinese](../samples/fonts/manifest.json), [Japanese](../samples/fonts/japanese/manifest.json) and [Korean](../samples/fonts/korean/manifest.json) manifests. The Japanese set includes five Yuji fonts, Klee One and a coverage subset. The Korean set includes two Nanum fonts and a coverage subset. Checksummed gzip copies load on demand from `apps/web/public/fonts/`.
 - **Historical sample:** 20 legally redistributable CODH source crops, original receipts and explicit CC-BY-SA ink-mask derivatives. Source images: `samples/japanese/historical/sample/`; runtime derivatives: `apps/web/public/japanese/`.
 - **Full corpus:** ignored `data/imports/` contains verified archives and import receipts; ignored `storage/assets/` contains content-addressed runtime crops. No startup download, no upstream script execution, no multi-gigabyte release assets.
 
 Importer reads archives in place, validates paths (including Windows paths), symlinks, types, checksums, image dimensions, expansion limits and manifests; streams coordinate CSVs and persists one crop at a time. Checkpoint commits every 100 records make repeated/cancelled imports idempotent. Files use content checksums; glyph identity remains separate so different variants sharing a bitmap coexist. Optional corpus queries are indexed and paginated; browser loads selected pages and images lazily.
 
 
-Japanese runtime font files use `.ttf.gzip`, not `.gz`: Android AAPT strips/decompresses the latter suffix, breaking a canonical cross-platform path and checksum. Lossless bytes and manifest paths are verified inside the actual APK, web ZIP and Windows ASAR by `validate_package.py` / `validate_desktop_package.cjs`.
+Keep the `.ttf.gzip` and `.otf.gzip` suffixes. Android AAPT can strip `.gz` and decompress the file, changing the packaged path and checksum. [validate_package.py](../scripts/validate_package.py) checks the actual APK and Web ZIP against the manifest. Desktop users install the PWA from a served copy.
 
 ## Glyph restoration and PDF output
 
-The release adds no third-party fonts or historical images. The bird-track mark is original to this release. The IDS catalogue contains six authored structural descriptions using Unicode ideographic description operators. It draws component bitmaps from existing OFL fonts and records each component's source, SHA-256 and destination. Resolved historical images retain their own checksum, dimensions and licence. Unrelated source matches require manual review.
+The bird-track mark is original artwork. The IDS catalogue contains six authored structural descriptions using Unicode ideographic description operators. It draws component bitmaps from existing OFL fonts and records each component's source, SHA-256 and destination. Resolved historical images retain their own checksum, dimensions and licence. Unrelated source matches require manual review.
 
 The Japanese orthographic pairs reuse the documented v0.10.0 catalogue. The single contextual Shiji relation links to its source facsimile. The scan is neither fetched by the restoration engine nor bundled. Changing a text identity requires a confirmation record. The engine retains the original transcription.
 
@@ -49,7 +49,6 @@ The Unicode notice is included in the canonical browser licence list.
 | `data/*.db`, `data/*.sqlite*` | Runtime database | Never commit |
 | `storage/assets/` | Runtime glyph/asset store | Never commit |
 | `apps/web/dist/` | Generated static build | Release workflow only |
-| `apps/desktop/release/` | Generated installer/portable output | Release workflow only |
 | `work/` | Test screenshots and temporary artifacts | Never commit |
 
 ## Admission checklist

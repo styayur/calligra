@@ -74,7 +74,7 @@ Bundled subset: 20 upstream display crops from book `200006663` (ぢぐち), sel
 
 Normal offline editing requires no corpus download. The default distribution includes the small historical sample. There are two optional local installation paths.
 
-**Offline browser packs in development.** The [CODH pack builder](../scripts/build_codh_pack.py) converts three reviewed books to [schema-1 chunks](../apps/web/src/lib/glyphPacks.ts) for the workbench. After building, the editor reads those files without a running API. For a small trial, select two transcriptions from one book.
+**Offline browser packs.** The [CODH pack builder](../scripts/build_codh_pack.py) converts six reviewed books to [schema-1 chunks](../apps/web/src/lib/glyphPacks.ts) for the workbench. After building, the editor reads those files without a running API. For a small trial, select two transcriptions from one book.
 
 ```sh
 python -m pip install -r apps/api/requirements.txt
@@ -105,9 +105,9 @@ Raw archives/receipts live under ignored `data/imports/`; runtime images under i
 - Repository: https://github.com/nccuviplab/CursiveChineseCalligraphyDataset
 - Images: downstream redistribution and derivative rights are unverified.
 - Attribution: VIPLab, Department of Computer Science, National Chengchi University, Taipei. The publisher credits permission to reorganize and redistribute images from shufa.supfree.net.
-- Local integration: obtain and authorize the files independently, then use the opt-in provider with `python -m app.cli import-cursive-nccu --root <local-directory>`. Legacy startup seeding only runs when explicitly enabled. Private import records withhold commercial, derivative and font permissions.
+- For a local import, obtain the files independently and confirm your rights. From `apps/api`, run `python -m app.cli import-cursive-nccu --root "/absolute/path/to/dataset"` with the actual dataset path. Legacy startup seeding only runs when explicitly enabled. Private import records withhold commercial, derivative and font permissions.
 
-The repository MIT notice covers software and documentation. The earlier 30-image sample, its derived resources and its metadata are excluded from the v0.8.0 distribution. The importer uses generated fixtures for its regression tests. [Publisher README](https://github.com/nccuviplab/CursiveChineseCalligraphyDataset) · [Repository MIT notice](https://github.com/nccuviplab/CursiveChineseCalligraphyDataset/blob/master/LICENSE)
+The NCCU repository's MIT notice covers its software and documentation. The earlier 30-image sample, its derived resources and its metadata are excluded from the v0.8.0 distribution. The importer uses generated fixtures for its regression tests. [Publisher README](https://github.com/nccuviplab/CursiveChineseCalligraphyDataset) · [Repository MIT notice](https://github.com/nccuviplab/CursiveChineseCalligraphyDataset/blob/master/LICENSE)
 
 ### Google Fonts OFL Calligraphy Fonts
 
@@ -162,7 +162,7 @@ Hanzi Writer is not classified as AI and is never labeled as a historical origin
 
 ### chenjiandongx/calligraphy and R3333333/Calligraphy-Dataset
 
-The URLs supplied in the original brief returned HTTP 404 during the audit. No repository, release, license, or stable data format could be verified, so no code or images were imported from them.
+The two project URLs returned HTTP 404 during the audit. No repository, release, license, or stable data format could be verified, so no code or images were imported from them.
 
 ### cnex.org.tw
 
@@ -186,7 +186,7 @@ It is a standards glyph resource, not specifically a cursive calligraphy corpus.
 
 ### BCSS
 
-The public repository currently documents that the dataset will be released in the future and does not contain the image corpus. No dataset images were imported.
+At the time of the audit the public repository announced a future dataset release. It contained no image corpus. No dataset images were imported.
 
 
 ## Optional OCR models

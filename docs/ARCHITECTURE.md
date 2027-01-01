@@ -4,7 +4,7 @@ See the [historical workbench evaluation](WORKBENCH_EVALUATION.md) for comparati
 
 ## Core invariant
 
-0.7.0 extends the existing layers with semantic identity, cultural policy and Japanese providers. It retains React/Konva, Zustand, offline packs, Visual Profile workers/cache, composition, beam search and existing Chinese providers.
+Version 0.7.0 extended the existing layers with semantic identity, cultural policy and Japanese providers. The current workbench retains React/Konva, Zustand, offline packs, Visual Profile workers/cache, composition, beam search and existing Chinese providers.
 
 ```mermaid
 flowchart TD
@@ -17,16 +17,17 @@ flowchart TD
   G --> V[Visual Profile / content cache]
   V --> C[Candidate policy + compatibility weights]
   C --> E[Existing composition / long-roll engine]
-  E --> O[Project v2 / PNG / ZIP + attribution]
+  E --> O[Project v2 / PDF / PNG / ZIP + attribution]
 ```
 
 `Glyph.character` remains plain text; `identity` captures semantic Unicode while `variant` captures visual occurrence/font identity. Indexed tradition/language/locale/script/variant/period columns support paginated corpus search. Glyph uniqueness uses identity + source + checksum, not character alone. Source/work authorship is distinct from a font designer and from the crop processing operation.
 
-Font shapers are lazy: Python HB/FreeType for imported assets; local browser WASM HB plus canvas outlines for Japanese offline font candidates. Chinese legacy rendering is unchanged. Strict culture filters run before visual scoring. Explicit weights cover visual cost, locale, tradition, script, period, work and repeated-glyph variation; cross-tradition mode is opt-in. See [model](JAPANESE_GLYPH_MODEL.md), [migration](MIGRATIONS.md) and [asset tiers](asset-policy.md).
+Font shapers are lazy: Python HB/FreeType for imported assets; local browser WASM HB plus canvas outlines for Japanese offline font candidates. New Chinese font imports also use HarfBuzz and FreeType. Existing stored crops retain their original pixels and provenance. Strict culture filters run before visual scoring. Explicit weights cover visual cost, locale, tradition, script, period, work and repeated-glyph variation; cross-tradition mode is opt-in. See [model](JAPANESE_GLYPH_MODEL.md), [migration](MIGRATIONS.md) and [asset tiers](asset-policy.md).
 
 前端、项目文件和 API 永远操作 `Glyph`，而不是直接操作任意图片路径。
 
 ```ts
+// Simplified view of the fields used by the editor
 interface Glyph {
   id: string
   character: string
@@ -47,6 +48,8 @@ DatasetProvider
   ├── MCCDLmdbProvider
   ├── MCCDManifestProvider
   ├── NCCUCursiveProvider
+  ├── CODHKuzushijiProvider
+  ├── PackProviderV1
   ├── FontManifestProvider (OFL / open / non-commercial fonts)
   ├── HanziWriterProvider (fallback)
   └── future: PublicDomain / Licensed / UserUpload / Generated
@@ -59,7 +62,7 @@ FastAPI Glyph / Search / Similarity / Batch API
              ↓
 React + Konva 2D Composition Engine
              ↓
-Project JSON + PNG + structural fallback
+Project JSON + PNG + PDF + paginated PNG archive
 ```
 
 Provider 只负责读取原始数据；Importer 负责校验、复制、checksum、维度、bbox、元数据 upsert。前端不知道数据来自 LMDB、字体文件、目录还是 URL。字体字形拥有独立 `font` provenance，不能与历史真迹混为一谈。
@@ -84,7 +87,7 @@ MVP 使用 SQLite 与本地目录：
 data/calligraphy.db
 data/hanzi-writer/<character>.json
 samples/fonts/ofl/<family>/<font>.ttf
-storage/assets/<dataset>/<checksum-prefix>/<character>-<checksum>.ext
+storage/assets/<dataset>/<first-two-checksum-digits>/<safe-name>-<first-12-checksum-digits>.ext
 ```
 
 扩展路径：
