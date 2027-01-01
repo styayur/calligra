@@ -184,7 +184,7 @@ Includes installed production dependency notices; some type-only entries are not
 Licence: **ISC**. Source: https://www.npmjs.com/package/@capacitor/synapse.
 
 Bundled text: `licenses/npm/_capacitor_synapse/1.0.4/LICENSE.md` (SHA-256 `de884404585ed20280150b0768082b6004d3548aaa0d6e596d6bfa0538ab331d`).
-Includes installed production dependency notices; some type-only entries are not emitted in renderer code.
+Version 1.0.4 lists ISC in package.json. Its LICENSE.md contains the MIT licence and credits Ionic (2025). Both are preserved here. Confirm the applicable terms with the publisher before redistribution.
 
 ## @cto.af/linebreak · 5.0.0
 

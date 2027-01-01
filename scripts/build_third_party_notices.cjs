@@ -68,7 +68,15 @@ for (const [relative,entry] of Object.entries(lock.packages).sort()) {
   }
   if (!texts.length) throw Error(`Missing licence text for ${name}`)
   const files=texts.map(f=>license(`apps/web/${relative}/${f}`,`licenses/npm/${name.replace(/[^\w.-]/g,'_')}/${entry.version}/${f}`))
-  components.push({id,name,category:'locked-production-dependency',version:entry.version,source_uri:'https://www.npmjs.com/package/'+name,license:entry.license,license_text:files[0],additional_notices:files.slice(1),notes:'Includes installed production dependency notices; some type-only entries are not emitted in renderer code.'})
+  let notes = 'Includes installed production dependency notices; some type-only entries are not emitted in renderer code.'
+  if (id === 'npm:@capacitor/synapse@1.0.4') {
+    if (entry.license !== 'ISC' || files.length !== 1 ||
+        files[0].sha256 !== 'de884404585ed20280150b0768082b6004d3548aaa0d6e596d6bfa0538ab331d') {
+      throw Error('Review the Synapse package metadata and bundled licence again')
+    }
+    notes = 'Version 1.0.4 lists ISC in package.json. Its LICENSE.md contains the MIT licence and credits Ionic (2025). Both are preserved here. Confirm the applicable terms with the publisher before redistribution.'
+  }
+  components.push({id,name,category:'locked-production-dependency',version:entry.version,source_uri:'https://www.npmjs.com/package/'+name,license:entry.license,license_text:files[0],additional_notices:files.slice(1),notes})
 }
 const manifest={schema_version:1,version:readJson('apps/web/package.json').version,components}
 const manifestText=JSON.stringify(manifest,null,2)+'\n'
