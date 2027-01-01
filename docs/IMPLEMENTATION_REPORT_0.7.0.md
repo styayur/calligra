@@ -1,6 +1,10 @@
 # East Asian Calligraphy Workbench — 0.7.0 delivery report
 
-Verified locally on Windows on 2026-10-05. This is an implementation in the existing React/Konva, Electron, Capacitor and FastAPI architecture. Japanese is the first expansion beyond Chinese. No release has been published or existing release overwritten.
+This report preserves the Windows checks from 2026-10-05 and 2026-10-06. For the later public files and hosted checks see [release verification](RELEASE_VERIFICATION_0.7.0.md). The Android preview described here was excluded from that release.
+
+### Original implementation record (2026-10-05)
+
+Verified locally on Windows. This is an implementation in the existing React/Konva, Electron, Capacitor and FastAPI architecture. Japanese is the first expansion beyond Chinese. No release has been published or existing release overwritten.
 
 **The 2026-10-06 [release-readiness section](#v070-release-readiness) supersedes the baseline dependency status, test totals, package sizes and hashes below.** Sections 1–15 preserve the original implementation record.
 
@@ -357,7 +361,7 @@ The local HEAD is `a215a49de869dd15b75f27aeb87028978f6c6f5f`, with **uncommitted
 
 ### Security
 
-[Exact dependency audit](DEPENDENCY_AUDIT_0.7.0.md) lists all five high findings: braces 3.0.3, chokidar 3.6.0, fast-glob 3.3.3, micromatch 4.0.8, Tailwind 3.4.19. They aggregate one unpatched braces advisory in build glob tooling. Conservative repository glob inputs and actual renderer/package inventories establish no exposure to imported data or production execution. No warning was suppressed; the expiring policy fails new/runtime advisories.
+[Exact dependency audit](DEPENDENCY_AUDIT_0.7.0.md) lists all five high findings: braces 3.0.3, chokidar 3.6.0, fast-glob 3.3.3, micromatch 4.0.8, Tailwind 3.4.19. They aggregate one unpatched braces advisory in build glob tooling. The local checks used repository glob inputs. The affected tools did not appear in the inspected renderer or package inventories. These checks cannot rule out every exposure during development. No warning was suppressed; the expiring policy fails new/runtime advisories.
 
 Additional fresh findings were fixed: global-agent 4.1.3 removes unpatched sprintf-js (eight propagated moderate desktop-tool findings), postcss-selector-parser 7.1.6 and source-map-js 1.2.2 replace vulnerable versions, and FastAPI 0.135.4 / Starlette 1.3.1 fix six unique runtime advisories (12 duplicate scanner identifiers). The actual Electron download proxy/NO_PROXY probe passes. Generated CSS remains `index-DgjcUIhz.css`, unchanged by the parser upgrade.
 

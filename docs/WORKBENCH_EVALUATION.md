@@ -1,6 +1,6 @@
 # 东亚历史书法工作台开发验收
 
-本轮从主线 `2372c33` 出发。[v0.11.0](https://github.com/styayur/calligra/releases/tag/v0.11.0) 仍是已发行版本。以下结果针对开发分支。线上演示随主线更新，核对时应以 [build-meta.json](https://styayur.github.io/calligra/build-meta.json) 中的提交为准。
+这份验收记录从主线 `2372c33` 出发。[v0.11.0](https://github.com/styayur/calligra/releases/tag/v0.11.0) 是当时的发行版本。下表保留开发分支的三部日本古籍基线。后续六部古籍的统计和中韩待校包见 [0.12.0 语料与美学](CORPUS_AESTHETICS_012.md)。线上演示随主线更新，核对时应以 [build-meta.json](https://styayur.github.io/calligra/build-meta.json) 中的提交为准。
 
 ## 同类产品和研究工具
 

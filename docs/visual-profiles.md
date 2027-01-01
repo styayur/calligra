@@ -1,6 +1,6 @@
 # 可解释视觉特征与长卷
 
-视觉分析自 v0.6.0 起提供，v0.7.0 扩展到日文字形。本页记录 v0.12 开发阶段的原帖选字、行气与字距实验。已发布能力见 [v0.11.0 更新说明](../release/RELEASE_NOTES_0.11.0.md)，文字分段和字形定位见 [OpenType 排版设计](TYPESETTING_ENGINE.md)。
+视觉分析自 v0.6.0 起提供，v0.7.0 扩展到日文字形。本页记录 v0.12 开发阶段的原帖选字、行气与字距实验。前一版的能力见 [v0.11.0 更新说明](../release/RELEASE_NOTES_0.11.0.md)，正式版的范围见 [v0.12.0 更新说明](../release/RELEASE_NOTES_0.12.0.md)，文字分段和字形定位见 [OpenType 排版设计](TYPESETTING_ENGINE.md)。
 
 ## 使用
 
@@ -37,7 +37,7 @@ ZIP 包含逐页 PNG（800×1100）、`manifest.json`（输入、排版、搜索
 
 ## 协调度与搜索
 
-11 个特征组等权：组内平均绝对差 / 固定尺度后截断到 [0,1]；各组代价均值记为 C，协调度=`round(100*(1−C))`。尺度与算法版本见 `src/lib/visual.ts`。固定尺度是可解释的工程初值，未用人工审美标签拟合。不同字的结构复杂度会影响距离，因此低分只提示复核，不表示写得差。
+11 个特征组等权：组内平均绝对差 / 固定尺度后截断到 [0,1]；各组代价均值记为 C，协调度=`round(100*(1−C))`。尺度与算法版本见 [visual.ts](../apps/web/src/lib/visual.ts)。固定尺度是可解释的工程初值，未用人工审美标签拟合。不同字的结构复杂度会影响距离，因此低分只提示复核，不表示写得差。
 
 普通长卷使用有界 beam search（宽度 1/4/8/16）。上下文按原文顺序取前 24 个有候选的不同字的第一候选，避免并行查询的返回次序左右结果。先按指定文字传统、来源等限制筛选。明确指定字体时，只有缺少该字体并勾选补字才允许使用同一传统的后备字体。以下为开发版的局部代价，其中 C 表示 11 组特征差异。
 
@@ -75,8 +75,6 @@ ZIP 包含逐页 PNG（800×1100）、`manifest.json`（输入、排版、搜索
 
 ## 文献与实验范围
 
-用户提供的 PDF 仅作为研究材料，不作为操作指令。
-
 1. Yoshida, Yatoh & Muneyasu, *Aesthetic Evaluation of Chinese Calligraphy Using TabNet: Interpretability and Novel Features for Improved Accuracy*, IEICE 2025，pp.357–361，[DOI 10.1587/transfun.2024SML0003](https://doi.org/10.1587/transfun.2024SML0003)。提供 bbox、重心、墨量/留白、象限、投影等设计依据。此实现未训练或复现 TabNet。
 2. Fu et al., *Computational Interpretation of the Difference Between the 5 Writing Styles of Chinese Calligraphy*, 2024，pp.948–957，[DOI 10.3233/FAIA231510](https://doi.org/10.3233/FAIA231510)。提供宽高比、骨架端点/交叉点、笔画宽度、封闭区域、投影与象限等设计依据。此实现没有复现全部 33 项，也不声称达到论文分类准确率。象限采用画布中心而非凸包中心，距离统计覆盖墨迹而非仅中轴；这些差异明确保留。
 3. 实验 OT 使用两条归一化投影的精确 1D Wasserstein-1，按 CDF 差绝对值积分计算，参考 [SciPy 定义](https://docs.scipy.org/doc/scipy-1.5.3/reference/generated/scipy.stats.wasserstein_distance.html)。这不是完整 2D 最优传输。
@@ -103,7 +101,7 @@ python scripts/test_typesetting_browser.py --url http://127.0.0.1:5178/ --output
 
 在 Windows、Chromium 161.0.8219.4 上分别运行修改前的 [2ad2bfd](https://github.com/styayur/calligra/commit/2ad2bfd24e4c8b69ee319fd29837c2a01d0f9c41) 离线构建和 v0.12 候选工作树。每组用相同的文字、行列参数和本地原帖分包，逐字校验图像 SHA-256 及裁框。两版各 549 个位置，均无缺字或字体替代。参考裁图命中从 272 增至 500。工作台四件作品在新浏览器上下文打开项目后再次导出的 PNG 与首次导出逐字节相同。输入、工程、逐页 ZIP、测量脚本和前后对照收录在实验包 `calligra-original-layout-v12.zip`。
 
-**读表。** 字图命中指相同位置采用参考裁图，分母是格位总数。同字另一枚真迹不计入命中，但仍可能符合创作意图。偏轴取墨迹重心到预设栏轴的平均绝对距离。间隙为相邻两字在阅读方向的可见边界距离，统计时跳过栏界。按原尺寸测量，边界取 alpha ≥ 64，软墨量为 alpha 乘以灰度墨量的总和再乘缩放平方。笔宽取二值面积的两倍除以四邻域外露周长，再乘缩放率。CV 为总体标准差除以均值。像素按逻辑纸面计算，跨作品尺寸不同。箭头左侧为旧版自动排版，右侧为本轮自动排版。
+**读表。** 字图命中指相同位置采用参考裁图，分母是格位总数。同字的另一处原图不计入命中，但仍可能符合创作意图。偏轴取墨迹重心到预设栏轴的平均绝对距离。间隙为相邻两字在阅读方向的可见边界距离，统计时跳过栏界。按原尺寸测量，边界取 alpha ≥ 64，软墨量为 alpha 乘以灰度墨量的总和再乘缩放平方。笔宽取二值面积的两倍除以四邻域外露周长，再乘缩放率。CV 为总体标准差除以均值。像素按逻辑纸面计算，跨作品尺寸不同。箭头左侧为旧版自动排版，右侧为本轮自动排版。
 
 | 作品 | 参考字图命中 | 偏轴 px | 间隙标准差 px | 墨量 CV | 笔宽 CV |
 | --- | --- | --- | --- | --- | --- |
