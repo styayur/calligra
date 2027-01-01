@@ -13,7 +13,7 @@
     <nav aria-label="章节">
       <a href="#start">快速开始</a><a href="#layout">集字排版</a><a href="#search">查字与替换</a>
       <a href="#library">字库</a><a href="#extraction">碑帖提取</a><a href="#fonts">字体</a>
-      <a href="#documents">文档</a><a href="#files">文件与平台</a><a href="#rights">来源与授权</a><a href="#help">故障排查</a>
+      <a href="#documents">文档</a><a href="#local">本机处理服务</a><a href="#files">文件与平台</a><a href="#rights">来源与授权</a><a href="#help">故障排查</a>
     </nav>
     <section id="start"><h2>快速开始</h2><p>在集字内容框输入文字。选择智能混排或中、日、韩书法风格，再生成作品。打开「补字与校勘」核对字形来源、合成部件和待复核位置。只有确认后才会应用改变文字的建议。</p></section>
     <section id="layout"><h2>集字与排版</h2><p>换行可以分句。用每行或每列字数控制折行，在「间距与留白」调整字距、页边距和标点。超过 1000 字时使用长卷。日文竖排按字格排版。</p></section>
@@ -23,12 +23,12 @@
     <section id="fonts"><h2>字体制作与下载</h2><p>从项目菜单选择「从作品制作字体」，或打开字体工坊并选择字库。核对覆盖、缺字和授权后，在本机 Companion 生成 TTF。OTF、WOFF2 和候选筛选在高级选项中。生成后可以直接交给文档模块。</p></section>
     <section id="documents"><h2>DOCX / ODT</h2><p>打开「文档」，选择 DOCX 或 ODT，选用 Calligra 字库、字体工坊生成的字体或本机字体文件。分析覆盖并预览，按需选择标题、正文或段落。导出后在办公软件中检查分页。若要查看实际替换效果，请安装所选字体。</p></section>
     <section id="local"><h2>本机处理服务</h2>
-      <p>字体编译和文档转换使用独立的本机 Companion。在桌面打开工作台，安装同一版本源码中的 <code>apps/api/requirements-companion.txt</code>，运行 <code>python -I apps/api/launch_companion.py</code>。在字体、文档或素材页面输入终端显示的连接码。若浏览器请求本地网络权限，请确认访问来源。Android 可使用集字和导出，连接 Companion 请用桌面浏览器。</p>
+      <p>字体编译和文档转换使用独立的本机 Companion。在桌面浏览器打开工作台。在同版本源码根目录运行 <code>python -m pip install -r apps/api/requirements-companion.txt</code>，再运行 <code>python -I apps/api/launch_companion.py</code>。在字体、文档或素材页面输入终端显示的连接码。若浏览器请求本地网络权限，请确认访问来源。Android 可使用集字和导出，连接 Companion 请用桌面浏览器。</p>
       <p>可选 PDF 使用 <code>--libreoffice</code> 指定本机程序。实验 OCR 按用途安装 <code>requirements-ocr.txt</code>（印刷字）或 <code>requirements-historical-ocr.txt</code>（古籍），用 <code>--ocr-model-dir</code> 指定单独获取的模型。<a href="https://github.com/styayur/calligra/blob/main/docs/PWA_COMPANION.md">安装、连接与故障排查</a></p>
-      <p>命令行支持 <code>python -m app.services.font_studio calligra-font-request.json font.zip --confirm-private-rights</code> 与 <code>python -m app.services.document_typesetting report.docx font.ttf --output converted.docx</code>。</p>
-      <p>转换编辑正文中的普通段落、标题、表格和超链接文字。跳过含域、修订或文本框的 DOCX 段落。页眉、页脚、脚注与公式保留，ODT 修订稿需要先完成审阅。输出引用字体，需在阅读设备安装对应字体。可选 PDF 需要本机 LibreOffice。设置 <code>CALLISTUDIO_LIBREOFFICE_PATH</code> 为其可执行文件路径，或使用命令行 <code>--pdf output.pdf --libreoffice 路径</code>。含嵌入对象、外部素材或部分复杂字段的文件不能导出 PDF。请单独核对 PDF 的字体、分页和文字。</p>
+      <p>要直接使用命令行，请先切换到 <code>apps/api</code> 目录，将示例文件名换成自己的文件路径。制作字体前请确认有相应权利。制作字体用 <code>python -m app.services.font_studio calligra-font-request.json font.zip --confirm-private-rights</code>。转换文档用 <code>python -m app.services.document_typesetting report.docx font.ttf --output converted.docx</code>。</p>
+      <p>转换时可修改正文中的普通段落、标题、表格和超链接文字。跳过含域、修订或文本框的 DOCX 段落。页眉、页脚、脚注与公式保留，ODT 修订稿需要先完成审阅。输出引用字体，需在阅读设备安装对应字体。可选 PDF 需要本机 LibreOffice。设置 <code>CALLISTUDIO_LIBREOFFICE_PATH</code> 为其可执行文件路径，或使用命令行 <code>--pdf output.pdf --libreoffice 路径</code>。含嵌入对象、外部素材或部分复杂字段的文件不能导出 PDF。请单独核对 PDF 的字体、分页和文字。</p>
     </section>
-    <section id="files"><h2>文件与平台</h2><p>用「保存项目」备份 JSON。作品支持 PNG 和混合 PDF。长卷默认导出单个多页 PDF，兼容 PNG ZIP。历史裁片保留原分辨率。通过浏览器安装 PWA，或先下载离线字体再断网使用。Android 可通过 GitHub 正式 Release 检查更新。</p></section>
+    <section id="files"><h2>文件与平台</h2><p>用「保存项目」备份 JSON。作品支持 PNG 和混合 PDF。长卷可导出为一个多页 PDF。若需要逐页 PNG、来源与位置清单和缺字 CSV，请选择「批量导出 ZIP」。历史裁片保留原分辨率。通过浏览器安装 PWA，或先下载离线字体再断网使用。Android 可通过 GitHub 正式 Release 检查更新。</p></section>
     <section id="rights"><h2>数据来源、许可与署名</h2><p>在选中字形后可查看来源。发布作品请保留导出的署名清单，确认各来源允许相应用途。改编的 CC BY-SA 材料需遵守相同方式共享条款。</p>
       <nav aria-label="Calligra">
         <a href="https://github.com/styayur/calligra">源码</a>

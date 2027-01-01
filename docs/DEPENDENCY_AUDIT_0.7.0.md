@@ -14,7 +14,7 @@ All five npm findings aggregate **one** unpatched [braces recursion/stack exhaus
 | micromatch | 4.0.8 | `>=0.2.0` | No | transitive glob parser; Tailwind |
 | tailwindcss | 3.4.19 | `<=0.0.0-oxide-insiders.ff2c25f || 2.1.0-canary.1 - 3.4.19` | Yes, dev | build-time CSS generation |
 
-These are real development findings, with **irrelevant production exposure in the verified packages**. Content globs are fixed repository paths (`./index.html`, `./src/**/*.{ts,tsx}`). Imported projects, dataset archives and user text do not become glob expressions. Maliciously modified source/build configuration could exercise the vulnerable tool, so builds still require trusted source. This is not a runtime mitigation for arbitrary use of braces elsewhere.
+The five findings affected development tools. The verified renderer packages did not include those tools. Content globs are fixed repository paths (`./index.html`, `./src/**/*.{ts,tsx}`). Imported projects, dataset archives and user text do not become glob expressions. Maliciously modified source/build configuration could exercise the vulnerable tool, so builds still require trusted source. This is not a runtime mitigation for arbitrary use of braces elsewhere.
 
 Historical policy: `release/dependency-policy.json` recorded this advisory, the five affected packages and a review expiry of **2026-11-05**. The [3 November follow-up](DEPENDENCY_AUDIT_2026-11-03.md) retires the exception after both full npm trees reach zero findings; the current gate rejects every advisory with no exceptions.
 

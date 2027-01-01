@@ -1,6 +1,8 @@
 # v0.7.0 final release verification
 
-Published 7 October 2026: [East Asian Calligraphy Workbench v0.7.0](https://github.com/styayur/calligraphy-studio/releases/tag/v0.7.0).
+The project was then named Calligraphy Studio. The links below use its current repository address.
+
+Published 7 October 2026: [East Asian Calligraphy Workbench v0.7.0](https://github.com/styayur/calligra/releases/tag/v0.7.0).
 
 Tag `v0.7.0` resolves to **`7b9e997c93bc62ea3dc2247e2ebf414953fd8058`**.
 The release PR was squash-merged through the repository's required checks.
@@ -10,11 +12,11 @@ a separate documentation change.
 
 ## Evidence
 
-- [Release PR #23](https://github.com/styayur/calligraphy-studio/pull/23): API, Web, Windows, Android, CodeForge and CodeQL checks passed.
-- [CodeForge regression](https://github.com/styayur/calligraphy-studio/actions/runs/37586294890): no new findings against the reviewed baseline; native TypeScript/build and Python verification passed.
-- [Verification on the merged release commit](https://github.com/styayur/calligraphy-studio/actions/runs/37586915165): all four platform/API jobs passed, including Android preview package/signature validation.
-- [Tagged release build and publication](https://github.com/styayur/calligraphy-studio/actions/runs/37586933261): prepare, API, Windows, Web and publish passed; Android publication was deliberately skipped.
-- [Pages deployment](https://github.com/styayur/calligraphy-studio/actions/runs/37586915150): the live demo's build receipt was checked against the release commit and version 0.7.0.
+- [Release PR #23](https://github.com/styayur/calligra/pull/23): API, Web, Windows, Android, CodeForge and CodeQL checks passed.
+- [CodeForge regression](https://github.com/styayur/calligra/actions/runs/37586294890): no new findings against the reviewed baseline; native TypeScript/build and Python verification passed.
+- [Verification on the merged release commit](https://github.com/styayur/calligra/actions/runs/37586915165): all four platform/API jobs passed, including Android preview package/signature validation.
+- [Tagged release build and publication](https://github.com/styayur/calligra/actions/runs/37586933261): prepare, API, Windows, Web and publish passed; Android publication was deliberately skipped.
+- [Pages deployment](https://github.com/styayur/calligra/actions/runs/37586915150): the live demo's build receipt was checked against the release commit and version 0.7.0.
 
 The exact tagged API run passed **93 tests**. TypeScript, deterministic visual and
 project integrity tests, Chinese/visual/Japanese browser regressions, Windows
