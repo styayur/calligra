@@ -16,7 +16,7 @@ The local archive must exactly equal the source/manifest/license/README bytes ch
 
 ## Glob cancellation
 
-The [upstream advisory](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) affects glob 9 through 14.0.1. Capacitor's rimraf chain is scoped to patched 14.0.3, which retains the documented named APIs and Node 18/20/22 engine support. The actual installed dependency test verifies positive recursive results, no further directory reads after abort, and confined deletion of synthetic fixture files with unaffected siblings retained. Windows glob patterns use documented forward slashes.
+The [upstream advisory](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) affects glob 9 through 14.0.1. On 3 November, Capacitor’s rimraf chain used 14.0.3, which retained the documented named APIs and Node 18/20/22 engine support. For a new build, follow the [web manifest](../apps/web/package.json) and lockfile. [PR #119](https://github.com/styayur/calligra/pull/119) subsequently moved this override to 15.0.21. The actual installed dependency test verifies positive recursive results, no further directory reads after abort, and confined deletion of synthetic fixture files with unaffected siblings retained. Windows glob patterns use documented forward slashes.
 
 ## Required integration acceptance
 

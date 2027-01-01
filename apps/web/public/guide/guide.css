@@ -8,4 +8,4 @@ h1, h2 { font-family: Georgia, 'Noto Serif CJK SC', 'Songti SC', serif; line-hei
 h1 { font-size: clamp(2rem, 8vw, 3.25rem); }
 h2 { font-size: 1.3rem; margin-bottom: .35rem; }
 p { margin-top: 0; }
-section { margin-top: 2rem; }
+section { margin-top: 2rem; overflow-wrap: anywhere; }

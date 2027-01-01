@@ -1,5 +1,7 @@
 # v0.7.0 signing and reproducibility
 
+This record describes the 0.7.0 release process. Android signing changed [in 0.7.1](RELEASE_SIGNING_0.7.1.md). For new builds, use the [current release workflow](../.github/workflows/release-all.yml).
+
 Local RCs are **unsigned Windows builds** and **debug-signed Android previews**. No private keys were created or committed. Do not distribute the preview APK as a production release. `release/version.json` is canonical: 0.7.0, schema 2, Android code 7, package `io.github.styayur.calligraphystudio`.
 
 ## Android
@@ -19,7 +21,7 @@ Configure all four environment variables:
 
 Optional public fingerprint: repository variable `ANDROID_CERT_SHA256` becomes `CALLIGRAPHY_ANDROID_CERT_SHA256`. Set it to the approved SHA-256 certificate fingerprint. Production CI omits Android when all signing credentials are absent and fails on partial configuration. When credentials are complete it sets `CALLIGRAPHY_REQUIRE_PRODUCTION_SIGNING=1`, verifies the actual APK and deletes the temporary decoded key even on failure. Preview dispatch permits debug signing but never publishes a release.
 
-Build with Java 21 / SDK 36: `apps/web/android/gradlew assembleRelease` from the Android directory after `npm run cap:sync`. Verify with `python scripts/validate_android_release.py --apk <file> --sdk <sdk> --output android-signing.json`; only previews may add `--allow-preview`. The verifier uses apksigner, checks signature and public certificate, package ID, versionName/code, and optional fingerprint. It rejects Android Debug certificates in production. Version code must increase on the next release.
+With Java 21 and SDK 36, run `npm run cap:sync` from `apps/web`. In `apps/web/android`, run `bash gradlew assembleRelease` on Linux or `.\gradlew.bat assembleRelease` on Windows. Return to the repository root for verification. Verify with `python scripts/validate_android_release.py --apk <file> --sdk <sdk> --output android-signing.json`; only previews may add `--allow-preview`. The verifier uses apksigner, checks signature and public certificate, package ID, versionName/code, and optional fingerprint. It rejects Android Debug certificates in production. Version code must increase on the next release.
 
 ## Windows
 
