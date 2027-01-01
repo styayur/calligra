@@ -51,17 +51,17 @@ CODH images are not font software. Original crop images and normalized ink masks
 ### CC BY-NC 4.0 / CC BY-NC-ND 4.0
 
 - Non-commercial use only.
-- ND additionally forbids derivative works.
+- Under [CC BY-NC-ND 4.0, section 2(a)(1)(B)](https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode.en), you may make and reproduce adaptations for noncommercial purposes. The license does not grant permission to share those adaptations. Check any additional source terms and keep the project’s restrictions in place.
 - MCCD is CC BY-NC-ND; HCSU data is CC BY-NC.
 - The UI/source warnings retain NC/ND information, and future AI generation must reject references whose rights do not allow derivatives.
 
 ### User-provided proprietary or personal-use fonts
 
 - Do not commit the font file when redistribution is forbidden.
-- Keep only a local absolute path and exact license metadata in the manifest.
+- Keep the manifest private and record the exact license. Use an absolute path or place the font under the manifest directory and use a relative path. Relative paths cannot escape that directory.
 - Use `--commercial-only` to admit only entries with `commercial_use: true`; unknown is not permission.
 
-## Required rights fields
+## Recording rights
 
 ```json
 {
@@ -75,7 +75,7 @@ CODH images are not font software. Original crop images and normalized ink masks
 }
 ```
 
-Unknown values should be `null`, not optimistic booleans.
+This example shows one possible set of permissions. Check each field against the source terms. Leave unconfirmed permissions as `null`.
 
 
 ## Korean fonts

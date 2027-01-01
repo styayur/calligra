@@ -308,7 +308,7 @@ class MCCDLmdbProvider(DatasetProvider):
                 if not character:
                     raise ValueError(
                         f"LMDB sample {index} has no resolved character; "
-                        "provide --character-map for indexed labels"
+                        "use four-task or character mode with character data and --maps for numeric labels"
                     )
                 if self.characters and character not in self.characters:
                     continue

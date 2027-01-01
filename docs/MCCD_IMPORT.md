@@ -23,11 +23,13 @@ style-000000001
 dynasty-000000001
 ```
 
-Some archives may not include a literal `calligrapher-*` key; this importer treats `label-*` as the calligrapher index in `four-task` mode, matching the public loader's separate `label` and `char` fields. Use `inspect-lmdb` to verify the exact archive before a full import.
+In `four-task` mode the importer uses `char-*` for the character and `calligrapher-*` for the calligrapher. If the archive supplies `char-*` but omits `calligrapher-*`, the importer reads `label-*` as the calligrapher. Without `char-*`, it uses `label-*` for the character instead.
+
+From `apps/api`, run `python -m app.cli inspect-lmdb --lmdb PATH` on a small local sample. It prints a preview for each matching image, label, character, style and dynasty key. Keep the output private. It does not list separate calligrapher keys.
 
 ## Attribute maps
 
-The archive may contain integer indices. Supply a JSON map:
+The archive may contain integer indices. Pass a JSON file to `import-mccd-lmdb --maps FILE`. The numbers below illustrate the format. Check the mapping against your archive before importing.
 
 ```json
 {
@@ -38,17 +40,13 @@ The archive may contain integer indices. Supply a JSON map:
 }
 ```
 
-Values that are already Chinese strings pass through unchanged.
+An explicit mapping takes precedence. Unmapped text passes through, but an unmapped numeric index stops the import.
 
 ## Modes
 
-- `four-task`: character + style + dynasty + calligrapher
-- `character`: character-only LMDB
-- `style`: style-only LMDB
-- `dynasty`: dynasty-only LMDB
-- `calligrapher`: calligrapher-only LMDB
+Use `--attribute-mode four-task` (the default) for records with multiple attributes. Use `--attribute-mode character` for character labels alone. Both modes require a character for each glyph.
 
-Single-attribute subsets should normally be used for data validation. Importing every subset as separate glyphs can duplicate images.
+The parser also accepts `style`, `dynasty` and `calligrapher`. These modes read just that attribute and leave the character unset, so the provider rejects the sample before it can create a glyph. Use `inspect-lmdb` to examine those subsets.
 
 ## Manifest mode
 
@@ -59,7 +57,7 @@ character,asset,calligrapher,style,dynasty,work,bbox,width,height,license
 山,images/shan.png,王羲之,行书,东晋,兰亭集序,"12,18,486,502",512,512,CC BY-NC-ND 4.0
 ```
 
-Relative assets resolve against `--dataset-root`. Remote URLs are metadata-only unless `--download-remote` is supplied; in that case the asset is copied into local storage.
+Relative assets resolve against `--dataset-root`. For remote URLs, supply width and height to keep only a reference. With `--download-remote`, the importer fetches and stores the asset. Check the source and your rights before enabling downloads.
 
 ## Scale guidance
 
