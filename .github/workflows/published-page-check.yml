@@ -1,0 +1,50 @@
+name: Published page check
+on:
+  push:
+    branches: [verify/page-info-6089fd4d4]
+permissions: {}
+jobs:
+  browser:
+    if: github.repository_id == '1371635211' && github.actor_id == '324560549' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - run: |
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python - <<'PYCODE'
+          from playwright.sync_api import sync_playwright,expect
+          import hashlib
+          url='https://styayur.github.io/calligra/'
+          sha='6089fd4d4ce184ab58bcfab7bc0294c76354e288'
+          with sync_playwright() as pw:
+           b=pw.chromium.launch()
+           for width in [1280,375,320]:
+            p=b.new_page(viewport=dict(width=width,height=840),locale='zh-CN')
+            r=p.goto(url)
+            assert r.ok
+            info=p.request.get(url+'build-meta.json').json()
+            assert info['commit']==sha and info['version']=='0.12.0' and not info['working_tree_dirty']
+            hashes={'': '4e96615e24d360fb0c857045c5758131085af1708e652325bf18051ea29dce62', 'en/': '6795a2d432a377480e9a9dcd87acafd9f96181644a0f3310ec613a5f4864cf75', 'ja/': 'c9af1a0d4f6ff657d3e26f2c5fb5cd98a763970cdcb8dd7b997d86bd288aab9e', 'ko/': 'bc619d9439978b19e14ceea3371db1df557869b89e26f08b3b2bd74e52504745'}
+            codes={'':'多页 PDF','en/':'Export multipage PDF','ja/':'複数ページの PDF を出力','ko/':'여러 페이지 PDF 내보내기'}
+            for loc,k in codes.items():
+             guide=p.goto(url+'guide/'+loc+'index.html')
+             assert guide.ok and hashlib.sha256(guide.body()).hexdigest()==hashes[loc]
+             expect(p.locator('main section')).to_have_count(11)
+             nav=p.locator('a[href="#local"]')
+             expect(nav).to_be_visible()
+             nav.click()
+             expect(p.locator('#local')).to_contain_text('python -m pip install -r apps/api/requirements-companion.txt')
+             assert p.url.endswith('#local')
+             expect(p.locator('main')).to_contain_text(k)
+             expect(p.locator('main')).to_contain_text('ZIP')
+             expect(p.locator('main')).to_contain_text('CSV')
+             assert p.evaluate('[...document.querySelectorAll("a[href^=\"#\"]")]'.replace('a[href^="#"]',"a[href^='#']")+'.every(a=>!!document.querySelector(a.hash))')
+             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,loc,p.evaluate('document.documentElement.scrollWidth'))
+             print(width,loc,'ok')
+
+            assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+            print(width,sha,'PASS')
+            p.close()
+           b.close()
+          PYCODE
